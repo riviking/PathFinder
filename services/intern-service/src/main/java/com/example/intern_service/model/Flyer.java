@@ -1,4 +1,4 @@
-package main.java.com.example.inter_service.model;
+package com.example.intern_service.model;
 
 public class Flyer {
 

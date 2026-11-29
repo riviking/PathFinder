@@ -1,4 +1,4 @@
-package main.java.com.example.intern_service.repository;
+package com.example.intern_service.repository;
 
 public class FlyerRepository {
     
