@@ -18,6 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class NoticeServiceTests {
@@ -57,5 +59,33 @@ class NoticeServiceTests {
                 ResponseStatusException.class, () -> noticeService.findPublished("draft-id"));
 
         assertEquals(404, error.getStatusCode().value());
+    }
+
+    @Test
+    void publishChangesDraftStatusAndTimestamp() {
+        Notice notice = new Notice();
+        notice.setId("draft-id");
+        notice.setStatus("DRAFT");
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = noticeService.publish("draft-id");
+
+        assertEquals("PUBLISHED", result.status());
+        assertEquals("draft-id", result.id());
+    }
+
+    @Test
+    void deleteRejectsPublishedNotice() {
+        Notice notice = new Notice();
+        notice.setId("published-id");
+        notice.setStatus("PUBLISHED");
+        when(notices.findById("published-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class, () -> noticeService.deleteDraft("published-id"));
+
+        assertEquals(409, error.getStatusCode().value());
+        verify(notices, times(0)).delete(any(Notice.class));
     }
 }

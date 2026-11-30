@@ -26,7 +26,15 @@ export default function StudentDashboard() {
     const [categories, setCategories] = useState([])
     const [saved, setSaved] = useState([])
     const [query, setQuery] = useState('')
-    const [categoryId, setCategoryId] = useState('')
+    const [filters, setFilters] = useState({
+        categoryId: '',
+        year: '',
+        faculty: '',
+        workMode: '',
+        location: '',
+        compensation: '',
+    })
+    const [sortBy, setSortBy] = useState('deadline')
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [deadlineError, setDeadlineError] = useState('')
@@ -67,14 +75,43 @@ export default function StudentDashboard() {
         () => Object.fromEntries(categories.map((category) => [category.id, category.name])),
         [categories],
     )
+    const filterOptions = useMemo(() => ({
+        years: [...new Set(notices.flatMap((notice) => notice.eligibleYears || []))].sort((a, b) => a - b),
+        faculties: [...new Set(notices.flatMap((notice) => notice.eligibleFaculties || []))].sort(),
+        workModes: [...new Set(notices.map((notice) => notice.workMode).filter(Boolean))].sort(),
+        locations: [...new Set(notices.map((notice) => notice.location).filter(Boolean))].sort(),
+        compensations: [...new Set(notices.map((notice) => notice.compensation).filter(Boolean))].sort(),
+    }), [notices])
     const filteredNotices = useMemo(() => {
         const normalizedQuery = query.trim().toLowerCase()
-        return notices.filter((notice) => {
-            const matchesCategory = !categoryId || notice.categoryId === categoryId
+        const filtered = notices.filter((notice) => {
+            const matchesCategory = !filters.categoryId || notice.categoryId === filters.categoryId
+            const matchesYear = !filters.year || (notice.eligibleYears || []).includes(Number(filters.year))
+            const matchesFaculty = !filters.faculty || (notice.eligibleFaculties || []).includes(filters.faculty)
+            const matchesMode = !filters.workMode || notice.workMode === filters.workMode
+            const matchesLocation = !filters.location || notice.location === filters.location
+            const matchesCompensation = !filters.compensation || notice.compensation === filters.compensation
             const searchable = `${notice.title} ${notice.company} ${notice.location}`.toLowerCase()
-            return matchesCategory && (!normalizedQuery || searchable.includes(normalizedQuery))
+            return matchesCategory && matchesYear && matchesFaculty && matchesMode
+                && matchesLocation && matchesCompensation
+                && (!normalizedQuery || searchable.includes(normalizedQuery))
         })
-    }, [notices, query, categoryId])
+        return filtered.sort((a, b) => {
+            if (sortBy === 'newest') {
+                return new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)
+            }
+            return compareDeadlines(a, b)
+        })
+    }, [notices, query, filters, sortBy])
+
+    function updateFilter(event) {
+        setFilters((current) => ({ ...current, [event.target.name]: event.target.value }))
+    }
+
+    function resetFilters() {
+        setQuery('')
+        setFilters({ categoryId: '', year: '', faculty: '', workMode: '', location: '', compensation: '' })
+    }
 
     return (
         <>
@@ -94,7 +131,7 @@ export default function StudentDashboard() {
                             <span>{formatDeadline(item.deadline)}</span>
                         </div>
                     ))}
-                    <Link to="/profile#my-internships">View My Internships and reminders</Link>
+                    <Link to="/deadlines">View deadlines and reminders</Link>
                 </section>
             ) : !user ? (
                 <section className="card guest-callout">
@@ -114,22 +151,51 @@ export default function StudentDashboard() {
                     </div>
                     <span className="badge off">{loading ? 'Loading' : `${filteredNotices.length} opportunities`}</span>
                 </div>
-                <div className="filter-row">
-                    <label className="sr-only" htmlFor="notice-search">Search internships</label>
-                    <input
-                        id="notice-search"
-                        type="search"
-                        placeholder="Search title, company or location"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                    />
-                    <label className="sr-only" htmlFor="notice-category">Filter by category</label>
-                    <select id="notice-category" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-                        <option value="">All categories</option>
-                        {categories.map((category) => (
-                            <option key={category.id} value={category.id}>{category.name}</option>
-                        ))}
-                    </select>
+                <div className="notice-browser-tools">
+                    <div className="filter-row">
+                        <label className="sr-only" htmlFor="notice-search">Search internships</label>
+                        <input
+                            id="notice-search"
+                            type="search"
+                            placeholder="Search title, company or location"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                        />
+                    </div>
+                    <div className="notice-filter-grid">
+                        <label><span>Job category</span><select name="categoryId" value={filters.categoryId} onChange={updateFilter}>
+                            <option value="">All categories</option>
+                            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                        </select></label>
+                        <label><span>Eligible year</span><select name="year" value={filters.year} onChange={updateFilter}>
+                            <option value="">All years</option>
+                            {filterOptions.years.map((year) => <option key={year} value={year}>Year {year}</option>)}
+                        </select></label>
+                        <label><span>Faculty</span><select name="faculty" value={filters.faculty} onChange={updateFilter}>
+                            <option value="">All faculties</option>
+                            {filterOptions.faculties.map((faculty) => <option key={faculty} value={faculty}>{faculty}</option>)}
+                        </select></label>
+                        <label><span>Work mode</span><select name="workMode" value={filters.workMode} onChange={updateFilter}>
+                            <option value="">All work modes</option>
+                            {filterOptions.workModes.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+                        </select></label>
+                        <label><span>Location</span><select name="location" value={filters.location} onChange={updateFilter}>
+                            <option value="">All locations</option>
+                            {filterOptions.locations.map((location) => <option key={location} value={location}>{location}</option>)}
+                        </select></label>
+                        <label><span>Compensation</span><select name="compensation" value={filters.compensation} onChange={updateFilter}>
+                            <option value="">All compensation</option>
+                            {filterOptions.compensations.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+                        </select></label>
+                    </div>
+                    <div className="notice-results-controls">
+                        <span className="hint">{filteredNotices.length} available internships</span>
+                        <label>Sort by <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                            <option value="deadline">Nearest deadline</option>
+                            <option value="newest">Newest first</option>
+                        </select></label>
+                        <button className="text-button" type="button" onClick={resetFilters}>Clear search / filters</button>
+                    </div>
                 </div>
                 {error && <p className="msg error">{error}</p>}
                 {loading && <p>Loading internships...</p>}
@@ -140,6 +206,7 @@ export default function StudentDashboard() {
                     <div className="notice-grid">
                         {filteredNotices.map((notice) => (
                             <article className="notice-card" key={notice.id}>
+                                {notice.flyerImageUrl && <img className="notice-flyer-thumb" src={notice.flyerImageUrl} alt={`${notice.title} flyer`} loading="lazy" />}
                                 <div className="notice-card-heading">
                                     <div>
                                         <h3>{notice.title}</h3>
