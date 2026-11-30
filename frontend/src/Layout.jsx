@@ -6,11 +6,11 @@ import './pages.css'
 export default function Layout({ title, subtitle, back, children }) {
     const { user, logout } = useAuth()
     const navigate = useNavigate()
-    const isStudent = user.role === 'STUDENT'
+    const isStudent = user?.role === 'STUDENT'
 
     function signOut() {
         logout()
-        navigate(isStudent ? '/login' : '/admin/login')
+        navigate('/')
     }
 
     return (
@@ -20,12 +20,19 @@ export default function Layout({ title, subtitle, back, children }) {
                     <div className="brand">PathFinder CGU Internship Platform</div>
                     <nav>
                         <NavLink to="/" end>
-                            {isStudent ? 'Student internship notices' : 'Notices'}
+                            Internship opportunities
                         </NavLink>
                         {isStudent && <NavLink to="/profile">My Profile</NavLink>}
-                        {user.role === 'ADMIN' && <NavLink to="/admin/staff">Staff accounts</NavLink>}
-                        <span className="who">{user.role === 'ADMIN' ? 'Admin' : user.role === 'STAFF' ? 'Staff' : user.email}</span>
-                        <button className="btn secondary small" onClick={signOut}>Logout</button>
+                        {isStudent && <NavLink to="/profile#my-internships">My Internships</NavLink>}
+                        {user?.role === 'ADMIN' && <NavLink to="/admin/staff">Staff accounts</NavLink>}
+                        {user ? (
+                            <>
+                                <span className="who">{user.role === 'ADMIN' ? 'Admin' : user.role === 'STAFF' ? 'Staff' : user.email}</span>
+                                <button className="btn secondary small" onClick={signOut}>Logout</button>
+                            </>
+                        ) : (
+                            <Link className="btn small" to="/login">Login</Link>
+                        )}
                     </nav>
                 </div>
             </header>

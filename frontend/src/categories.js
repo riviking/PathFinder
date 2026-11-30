@@ -1,4 +1,4 @@
-// තාවකාලික: පසුව notice-service හි GET /api/categories වෙතින් ගන්නවා (ids = job_categories slugs)
+// Profile preference labels; internship browsing loads active categories from intern-service.
 export const CATEGORIES = [
     { id: 'software-it', name: 'Software & IT' },
     { id: 'data-analytics', name: 'Data & Analytics' },

@@ -1,5 +1,3 @@
 package com.example.intern_service.dto;
 
-public class FlyerResponse {
-    
-}
+public record FlyerResponse(String noticeId, String contentType, long size, String imageUrl) {}

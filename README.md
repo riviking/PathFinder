@@ -7,8 +7,7 @@ University of Kelaniya, Career Guidance Unit (CGU). Group 31.
 | Part | Folder | Port | Database | Owner |
 |---|---|---|---|---|
 | user-service (accounts, JWT, profiles, saved posts, emails) | `services/user-service` | 8081 | MongoDB `user_db` | Rivindu |
-| intern-service | `services/intern-service` | 8080 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | — |
-| notice-service (notices, flyers, job categories) | `services/notice-service` | 8082 | PostgreSQL `notice_db` (Supabase when hosted) | Yoosuf (notices), Hijaz (flyers, student pages) |
+| intern-service (internship notices, categories, flyers) | `services/intern-service` | 8080 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | Hijaz |
 | frontend (React + Vite) | `frontend` | 5173 | none | all |
 
 Test emails are caught by MailHog: http://localhost:8025 (no real email is sent in development).
@@ -37,8 +36,7 @@ You need: Docker Desktop, Node.js 20+, Java 21 and an IDE (IntelliJ).
    npm run dev
    ```
    Open http://localhost:5173.
-6. notice-service: run it from the IDE (port 8082).
-7. intern-service: create an Atlas database user and allow your development
+6. intern-service: create an Atlas database user and allow your development
    machine's IP in Network Access. From the repo root, run:
    ```powershell
    cd services\intern-service
@@ -53,6 +51,20 @@ You need: Docker Desktop, Node.js 20+, Java 21 and an IDE (IntelliJ).
    [`seed/README.md`](seed/README.md).
 
 If you change user-service code, rebuild its container: `docker compose up -d --build user-service` (or stop the container and run it from the IDE; both cannot use port 8081 at the same time).
+
+## Student internship browsing APIs
+
+The student dashboard reads published notices and active categories from the
+MongoDB `intern_db` collections through `intern-service`:
+
+- `GET /api/notices` and `GET /api/notices/{noticeId}`
+- `GET /api/categories`
+- `GET /api/flyers/{noticeId}` and `GET /api/flyers/{noticeId}/image`
+
+Flyer metadata is read from the MongoDB `flyers` collection, and the image is
+streamed from MongoDB GridFS using its `fileName`. Keep the corresponding flyer
+file in GridFS; the frontend does not use seed JSON or local flyer files as a
+runtime source or fallback.
 
 ## Test accounts
 
