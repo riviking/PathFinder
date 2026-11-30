@@ -9,7 +9,13 @@ function toLocalInput(iso) {
 }
 
 function day(iso) {
-    return iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
+    return iso ? new Date(iso).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : 'No deadline'
+}
+
+function compareDeadlines(a, b) {
+    if (!a.deadline) return b.deadline ? 1 : 0
+    if (!b.deadline) return -1
+    return new Date(a.deadline) - new Date(b.deadline)
 }
 
 export default function MyInternships() {
@@ -21,9 +27,7 @@ export default function MyInternships() {
 
     async function load() {
         try {
-            const list = (await api('/api/profile/saved')).sort(
-                (a, b) => new Date(a.deadline) - new Date(b.deadline),
-            )
+            const list = (await api('/api/profile/saved')).sort(compareDeadlines)
             setItems(list)
             setEdits(Object.fromEntries(list.map((i) => [i.noticeId, toLocalInput(i.reminderAt)])))
         } catch (err) {
@@ -72,7 +76,7 @@ export default function MyInternships() {
     }
 
     return (
-        <section className="card">
+        <section className="card" id="my-internships">
             <h2>My Internships</h2>
             <p className="hint">Internships you added from the notice page. Nearest deadline first. Only you can see this list.</p>
             {error && <p className="msg error">{error}</p>}

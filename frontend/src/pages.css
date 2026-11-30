@@ -80,10 +80,54 @@
 
 .form-grid { display: grid; gap: 12px; max-width: 420px; }
 
+/* ---------- Student internships ---------- */
+.dashboard-heading, .notice-card-heading, .detail-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.filter-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); gap: 10px; }
+.filter-row input, .filter-row select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+}
+
+.notice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.notice-card { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; }
+.notice-card h3 { margin: 0 0 2px; font-size: 17px; }
+.notice-card-heading p { color: var(--muted); font-size: 14px; }
+.notice-card-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.deadline-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.deadline-row .sub { display: block; color: var(--muted); font-size: 13px; }
+.detail-summary { align-items: center; }
+.deadline-callout { display: grid; gap: 2px; text-align: right; }
+.deadline-callout .label { font-size: 13px; color: var(--muted); }
+.detail-grid { grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); align-items: start; }
+.detail-facts { display: grid; gap: 10px; }
+.flyer-preview { display: grid; gap: 8px; max-width: 320px; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: #fff; cursor: zoom-in; color: var(--primary); font: inherit; }
+.flyer-preview img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; }
+.flyer-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgb(0 0 0 / 75%); }
+.flyer-dialog { position: relative; max-width: min(100%, 1100px); max-height: 100%; padding: 52px 16px 16px; background: var(--card); border-radius: 10px; }
+.flyer-dialog img { display: block; max-width: 100%; max-height: calc(100svh - 120px); margin: 0 auto; object-fit: contain; }
+.flyer-close { position: absolute; top: 10px; right: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
 input[type='datetime-local'] {
     padding: 6px 8px;
     border: 1px solid var(--border);
     border-radius: 6px;
     font: inherit;
     font-size: 13px;
+}
+
+@media (max-width: 640px) {
+    .filter-row, .detail-grid { grid-template-columns: 1fr; }
+    .deadline-callout { text-align: left; }
+    .detail-summary { flex-direction: column; }
 }

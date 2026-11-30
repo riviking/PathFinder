@@ -6,6 +6,7 @@ import Home from './pages/Home'
 import Profile from './pages/Profile'
 import ProfileSettings from './pages/ProfileSettings'
 import StaffAccounts from './pages/StaffAccounts'
+import InternshipDetails from './pages/InternshipDetails'
 
 // login වී නැත්නම් /login වෙත; role නොගැළපෙනවා නම් Home වෙත
 function RequireLogin({ children, roles }) {
@@ -24,7 +25,8 @@ export default function App() {
                     <Route path="/login" element={<Login />} />
                     <Route path="/admin/login" element={<Login admin />} />
                     <Route path="/register" element={<Register />} />
-                    <Route path="/" element={<RequireLogin><Home /></RequireLogin>} />
+                    <Route path="/" element={<Home />} />
+                    <Route path="/internships/:noticeId" element={<InternshipDetails />} />
                     <Route path="/profile" element={<RequireLogin roles={['STUDENT']}><Profile /></RequireLogin>} />
                     <Route path="/profile/settings" element={<RequireLogin roles={['STUDENT']}><ProfileSettings /></RequireLogin>} />
                     <Route path="/saved" element={<Navigate to="/profile" replace />} />
