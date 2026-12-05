@@ -30,6 +30,8 @@ the user-service `SecurityConfig`: admin, student and authenticated routes.
 
 ## Intern Service
 
+Base URL: `http://localhost:8082`
+
 Existing intern-service APIs:
 
 | Method | Endpoint | Access | Request | Response | Status |

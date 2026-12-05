@@ -25,6 +25,11 @@
    - Flyer's `noticeId` field associates flyer metadata with a Notice.
    - There is no enforced database relationship or coordinated lifecycle in source.
 
+6. **Intern-service port**
+   - Intern-service is confirmed to use port `8082`.
+   - Vite proxies intern APIs to `8082`.
+   - User-service remains on port `8081`.
+
 ## Resolved for Implementation
 
 - Active categories are read from `job_categories`.
@@ -33,7 +38,6 @@
 
 ## Pending Confirmation
 
-- `intern-service` runtime port: README/Vite say `8080`; project context says `8082`.
 - Target Java package: actual source uses `com.example.intern_service`, while planned documentation uses `com.pathfinder.intern`.
 - Required notice-management endpoint paths and schemas.
 - Supported flyer types and maximum upload size.
@@ -46,20 +50,17 @@
 
 ## Technical Risks Requiring a Decision
 
-1. **Port mismatch**
-   - Runtime and frontend proxy cannot be confirmed until the port is fixed.
-
-2. **Security gap**
+1. **Security gap**
    - No intern-service JWT validation exists, so future staff endpoints should not be exposed by guessing claims or prefixes.
 
-3. **Flyer lifecycle**
+2. **Flyer lifecycle**
    - Notice and flyer deletions/uploads need an explicit consistency policy.
 
-4. **Data-model drift**
+3. **Data-model drift**
    - Seed notice fields and Java model fields do not match completely.
 
-5. **Service notification**
+4. **Service notification**
    - Publication should define behavior for user-service downtime and repeated publication attempts.
 
-6. **Credential handling**
+5. **Credential handling**
    - Local `.env` credentials must remain uncommitted and deployment values must be environment-supplied.

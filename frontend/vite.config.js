@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api/notices': 'http://localhost:8080',
-      '/api/categories': 'http://localhost:8080',
-      '/api/flyers': 'http://localhost:8080',
+      '/api/notices': 'http://localhost:8082',
+      '/api/categories': 'http://localhost:8082',
+      '/api/flyers': 'http://localhost:8082',
       '/api': 'http://localhost:8081',
     },
   },

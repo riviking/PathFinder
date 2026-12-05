@@ -20,7 +20,7 @@ React/Vite frontend
   └── /api/flyers/**
           │
           ▼
-  intern-service: port UNCONFIRMED
+  intern-service :8082
   MongoDB intern_db
 ```
 

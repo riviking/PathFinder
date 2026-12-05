@@ -54,7 +54,7 @@
 
 ## Known Technical Issues
 
-- Intern-service port is conflicting/unclear: README says `8080`, task context says `8082`, Vite proxies to `8080`.
+- Intern-service is configured for port `8082`; Docker/Compose integration for the service is still pending.
 - Intern-service and project documentation use different Java packages.
 - `fileStructure.md` describes many classes that do not exist in source.
 - Seed notices contain fields absent from the Java `Notice` model.

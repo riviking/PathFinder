@@ -7,7 +7,7 @@ University of Kelaniya, Career Guidance Unit (CGU). Group 31.
 | Part | Folder | Port | Database | Owner |
 |---|---|---|---|---|
 | user-service (accounts, JWT, profiles, saved posts, emails) | `services/user-service` | 8081 | MongoDB `user_db` | Rivindu |
-| intern-service (internship notices, categories, flyers) | `services/intern-service` | 8080 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | Hijaz |
+| intern-service (internship notices, categories, flyers) | `services/intern-service` | 8082 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | Hijaz |
 | frontend (React + Vite) | `frontend` | 5173 | none | all |
 
 Test emails are caught by MailHog: http://localhost:8025 (no real email is sent in development).
