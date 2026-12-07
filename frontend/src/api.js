@@ -7,14 +7,15 @@ export const clearToken = () => sessionStorage.removeItem(KEY)
 // හැම API ඇමතුමක්ම මෙතනින්: token එක ඉබේම එකතු වෙනවා, වැරදි JSON පණිවිඩයෙන් error එකක් ලැබෙනවා
 export async function api(path, { method = 'GET', body } = {}) {
     const headers = {}
-    if (body) headers['Content-Type'] = 'application/json'
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    if (body && !isFormData) headers['Content-Type'] = 'application/json'
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
 
     const res = await fetch(path, {
         method,
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
     })
     const data = res.status === 204 ? null : await res.json().catch(() => null)
     if (!res.ok) {
@@ -27,4 +28,19 @@ export async function api(path, { method = 'GET', body } = {}) {
         throw err
     }
     return data
+}
+
+export async function apiBlob(path) {
+    const token = getToken()
+    const headers = token ? { Authorization: `Bearer ${token}` } : {}
+    const res = await fetch(path, { headers })
+    if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        if (res.status === 401 && token) window.dispatchEvent(new Event('pathfinder:unauthorized'))
+        const err = new Error(data?.message || `Request failed (${res.status})`)
+        err.status = res.status
+        err.code = data?.code
+        throw err
+    }
+    return res.blob()
 }

@@ -1,7 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import Layout from '../Layout'
-import { getCategories } from '../noticeApi'
+import {
+    deleteAdminFlyer,
+    getAdminFlyer,
+    getAdminFlyerContent,
+    getCategories,
+    replaceAdminFlyer,
+    uploadAdminFlyer,
+} from '../noticeApi'
+
+const configuredFlyerLimit = Number(import.meta.env.VITE_FLYER_MAX_SIZE_BYTES)
+const MAX_FLYER_SIZE_BYTES = Number.isFinite(configuredFlyerLimit) && configuredFlyerLimit > 0
+    ? configuredFlyerLimit
+    : 10 * 1024 * 1024
+const FLYER_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
+const FLYER_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png']
 
 function formatDate(value) {
     return value ? new Date(value).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : 'Not set'
@@ -22,6 +36,10 @@ function toLocalDateTime(value) {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
+function formatFileSize(size) {
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`
+}
+
 export default function AdminNotices() {
     const [notices, setNotices] = useState([])
     const [query, setQuery] = useState('')
@@ -34,6 +52,19 @@ export default function AdminNotices() {
     const [editingId, setEditingId] = useState('')
     const [statusChangeId, setStatusChangeId] = useState('')
     const [form, setForm] = useState(emptyNoticeForm)
+    const [flyer, setFlyer] = useState(null)
+    const [flyerFile, setFlyerFile] = useState(null)
+    const [flyerPreviewUrl, setFlyerPreviewUrl] = useState('')
+    const [flyerLoading, setFlyerLoading] = useState(false)
+    const [flyerBusy, setFlyerBusy] = useState(false)
+    const [flyerError, setFlyerError] = useState('')
+    const flyerInputRef = useRef(null)
+    const flyerRequestRef = useRef(0)
+
+    useEffect(() => {
+        if (!flyerPreviewUrl) return undefined
+        return () => URL.revokeObjectURL(flyerPreviewUrl)
+    }, [flyerPreviewUrl])
 
     async function load() {
         setLoading(true)
@@ -142,12 +173,113 @@ export default function AdminNotices() {
         setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
     }
 
+    function resetFlyerState() {
+        flyerRequestRef.current += 1
+        setFlyer(null)
+        setFlyerFile(null)
+        setFlyerPreviewUrl('')
+        setFlyerLoading(false)
+        setFlyerBusy(false)
+        setFlyerError('')
+        if (flyerInputRef.current) flyerInputRef.current.value = ''
+    }
+
+    async function loadFlyer(noticeId) {
+        const requestId = ++flyerRequestRef.current
+        setFlyer(null)
+        setFlyerPreviewUrl('')
+        setFlyerFile(null)
+        setFlyerLoading(true)
+        setFlyerError('')
+        try {
+            const metadata = await getAdminFlyer(noticeId)
+            if (requestId !== flyerRequestRef.current) return
+            setFlyer(metadata)
+            try {
+                const content = await getAdminFlyerContent(noticeId)
+                if (requestId === flyerRequestRef.current) {
+                    setFlyerPreviewUrl(URL.createObjectURL(content))
+                }
+            } catch (err) {
+                if (requestId === flyerRequestRef.current) setFlyerError(err.message)
+            }
+        } catch (err) {
+            if (requestId === flyerRequestRef.current && err.status !== 404) {
+                setFlyerError(err.message)
+            }
+        } finally {
+            if (requestId === flyerRequestRef.current) setFlyerLoading(false)
+        }
+    }
+
+    function chooseFlyer(event) {
+        const selected = event.target.files?.[0] || null
+        setFlyerError('')
+        if (!selected) {
+            setFlyerFile(null)
+            return
+        }
+        const extension = `.${selected.name.split('.').pop()}`.toLowerCase()
+        if (selected.size === 0) {
+            setFlyerFile(null)
+            setFlyerError('Choose a non-empty flyer file.')
+        } else if (selected.size > MAX_FLYER_SIZE_BYTES) {
+            setFlyerFile(null)
+            setFlyerError(`Flyer exceeds the ${formatFileSize(MAX_FLYER_SIZE_BYTES)} size limit.`)
+        } else if (!FLYER_MIME_TYPES.includes(selected.type) && !FLYER_EXTENSIONS.includes(extension)) {
+            setFlyerFile(null)
+            setFlyerError('Only PDF, JPEG, and PNG flyers are supported.')
+        } else {
+            setFlyerFile(selected)
+        }
+    }
+
+    async function saveFlyer() {
+        if (!editingId || !flyerFile) return
+        setFlyerBusy(true)
+        setFlyerError('')
+        setMessage('')
+        try {
+            if (flyer) {
+                await replaceAdminFlyer(editingId, flyerFile)
+            } else {
+                await uploadAdminFlyer(editingId, flyerFile)
+            }
+            setFlyerFile(null)
+            if (flyerInputRef.current) flyerInputRef.current.value = ''
+            setMessage(flyer ? 'Flyer replaced successfully.' : 'Flyer uploaded successfully.')
+            await loadFlyer(editingId)
+            await load()
+        } catch (err) {
+            setFlyerError(err.message)
+        } finally {
+            setFlyerBusy(false)
+        }
+    }
+
+    async function removeFlyer() {
+        if (!editingId || !flyer || !window.confirm('Remove the original flyer from this draft?')) return
+        setFlyerBusy(true)
+        setFlyerError('')
+        setMessage('')
+        try {
+            await deleteAdminFlyer(editingId)
+            resetFlyerState()
+            setMessage('Flyer removed from the draft.')
+            await load()
+        } catch (err) {
+            setFlyerError(err.message)
+        } finally {
+            setFlyerBusy(false)
+        }
+    }
+
     async function createNotice(event) {
         event.preventDefault()
         setError('')
         setMessage('')
         try {
-            await api(editingId ? `/api/admin/notices/${encodeURIComponent(editingId)}` : '/api/admin/notices', {
+            const saved = await api(editingId ? `/api/admin/notices/${encodeURIComponent(editingId)}` : '/api/admin/notices', {
                 method: editingId ? 'PUT' : 'POST',
                 body: {
                     ...form,
@@ -156,10 +288,18 @@ export default function AdminNotices() {
                     eligibleFaculties: form.eligibleFaculties.split(',').map((value) => value.trim()).filter(Boolean),
                 },
             })
-            setMessage(editingId ? 'Draft notice updated.' : 'Draft notice created.')
+            if (!editingId) {
+                if (!saved?.id) throw new Error('Draft was created, but its identifier was not returned.')
+                setEditingId(saved.id)
+                setMessage('Draft created. Upload the original flyer before publishing.')
+                await load()
+                return
+            }
+            setMessage('Draft notice updated.')
             setCreating(false)
             setEditingId('')
             setForm(emptyNoticeForm())
+            resetFlyerState()
             await load()
         } catch (err) {
             setError(err.message)
@@ -186,6 +326,7 @@ export default function AdminNotices() {
             eligibleFaculties: (notice.eligibleFaculties || []).join(', '),
         })
         setCreating(true)
+        void loadFlyer(notice.id)
     }
 
     function toggleNoticeForm() {
@@ -193,10 +334,12 @@ export default function AdminNotices() {
             setCreating(false)
             setEditingId('')
             setForm(emptyNoticeForm())
+            resetFlyerState()
             return
         }
         setEditingId('')
         setForm(emptyNoticeForm())
+        resetFlyerState()
         setCreating(true)
     }
 
@@ -208,7 +351,7 @@ export default function AdminNotices() {
 
             <div className="btn-row">
                 <button className="btn" type="button" onClick={toggleNoticeForm}>
-                    {creating ? 'Cancel' : 'Create notice'}
+                    {creating ? (editingId ? 'Close editor' : 'Cancel') : 'Create notice'}
                 </button>
             </div>
 
@@ -234,6 +377,46 @@ export default function AdminNotices() {
                         <div className="field field-full"><label htmlFor="notice-instructions">Application instructions</label><textarea id="notice-instructions" name="applicationInstructions" value={form.applicationInstructions} onChange={updateForm} /></div>
                         <div className="field"><label htmlFor="notice-link">Application link</label><input id="notice-link" type="url" name="applicationLink" value={form.applicationLink} onChange={updateForm} /></div>
                         <div className="field"><label htmlFor="notice-email">Application email</label><input id="notice-email" type="email" name="applicationEmail" value={form.applicationEmail} onChange={updateForm} /></div>
+                    </div>
+                    <div className="field field-full admin-flyer-field">
+                        <label htmlFor="notice-flyer">Original internship flyer</label>
+                        {!editingId ? (
+                            <p className="hint">Save the draft first, then attach its original PDF or image flyer.</p>
+                        ) : (
+                            <>
+                                {flyerLoading && <p className="hint">Loading flyer...</p>}
+                                {flyer && (
+                                    <div className="admin-flyer-summary">
+                                        <span>{flyer.fileName} · {formatFileSize(flyer.size)}</span>
+                                        <button className="btn danger small" type="button" disabled={flyerBusy} onClick={removeFlyer}>
+                                            Remove flyer
+                                        </button>
+                                    </div>
+                                )}
+                                {!flyerLoading && !flyer && <p className="hint">No flyer uploaded. A flyer is required before publication.</p>}
+                                <input
+                                    ref={flyerInputRef}
+                                    id="notice-flyer"
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                    onChange={chooseFlyer}
+                                    disabled={flyerBusy || flyerLoading}
+                                />
+                                <p className="hint">PDF, JPEG, or PNG · Maximum {formatFileSize(MAX_FLYER_SIZE_BYTES)}.</p>
+                                <div className="btn-row">
+                                    <button className="btn secondary" type="button" disabled={!flyerFile || flyerBusy || flyerLoading} onClick={saveFlyer}>
+                                        {flyerBusy ? 'Saving flyer...' : flyer ? 'Replace flyer' : 'Upload flyer'}
+                                    </button>
+                                </div>
+                                {flyerPreviewUrl && flyer?.contentType === 'application/pdf' && (
+                                    <iframe className="flyer-admin-preview" src={flyerPreviewUrl} title={`${flyer.fileName} preview`} />
+                                )}
+                                {flyerPreviewUrl && flyer?.contentType?.startsWith('image/') && (
+                                    <img className="flyer-admin-image-preview" src={flyerPreviewUrl} alt={`${flyer.fileName} preview`} />
+                                )}
+                                {flyerError && <p className="msg error">{flyerError}</p>}
+                            </>
+                        )}
                     </div>
                     <div className="btn-row"><button className="btn" type="submit">{editingId ? 'Save draft' : 'Create draft'}</button></div>
                 </form>
@@ -264,6 +447,7 @@ export default function AdminNotices() {
                                         <th>Status</th>
                                         <th>Deadline</th>
                                         <th>Created</th>
+                                        <th>Readiness</th>
                                         <th>Targeted</th>
                                         <th>Viewed</th>
                                         <th>Actions</th>
@@ -276,6 +460,10 @@ export default function AdminNotices() {
                                             <td><span className={`badge ${notice.status === 'PUBLISHED' ? 'ok' : 'off'}`}>{notice.status}</span></td>
                                             <td>{formatDate(notice.deadline)}</td>
                                             <td>{formatDate(notice.createdAt)}</td>
+                                            <td>
+                                                <span className="sub">Deadline: {notice.deadline ? 'set' : 'required'}</span>
+                                                <span className="sub">Flyer: {notice.flyerAvailable ? 'uploaded' : 'required'}</span>
+                                            </td>
                                             <td>{notice.targetedCount ?? 0}</td>
                                             <td>{notice.viewedCount ?? 0}</td>
                                             <td>
@@ -299,7 +487,7 @@ export default function AdminNotices() {
                                         </tr>
                                     ))}
                                     {filtered.length === 0 && (
-                                        <tr><td colSpan="7" className="hint">No internship notices match this search.</td></tr>
+                                        <tr><td colSpan="8" className="hint">No internship notices match this search.</td></tr>
                                     )}
                                 </tbody>
                             </table>
