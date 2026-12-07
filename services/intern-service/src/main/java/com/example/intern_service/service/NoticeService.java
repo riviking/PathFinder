@@ -14,6 +14,7 @@ import com.example.intern_service.repository.NoticeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -69,6 +70,7 @@ public class NoticeService {
     }
 
     public AdminNoticeResponse create(NoticeRequest request, String creator) {
+        validateDraftFields(request.title(), request.categoryId());
         Notice notice = new Notice();
         applyRequest(notice, request);
         Instant now = Instant.now();
@@ -86,6 +88,7 @@ public class NoticeService {
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be edited.");
         }
+        validateDraftFields(request.title(), request.categoryId());
         applyRequest(notice, request);
         notice.setUpdatedAt(Instant.now());
         return toAdminResponse(notices.save(notice));
@@ -96,6 +99,7 @@ public class NoticeService {
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be published.");
         }
+        validateDraftFields(notice.getTitle(), notice.getCategoryId());
         Instant now = Instant.now();
         notice.setStatus("PUBLISHED");
         notice.setPublishedAt(now);
@@ -142,6 +146,16 @@ public class NoticeService {
         notice.setApplicationInstructions(request.applicationInstructions());
         notice.setEligibleYears(request.eligibleYears());
         notice.setEligibleFaculties(request.eligibleFaculties());
+    }
+
+    private void validateDraftFields(String title, String categoryId) {
+        if (!StringUtils.hasText(title)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required.");
+        }
+        if (!StringUtils.hasText(categoryId)
+                || categories.findById(categoryId).filter(JobCategory::isActive).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select an active job category.");
+        }
     }
 
     private AdminNoticeResponse toAdminResponse(Notice notice) {

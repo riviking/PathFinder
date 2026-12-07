@@ -1,5 +1,7 @@
 package com.example.intern_service.service;
 
+import com.example.intern_service.dto.NoticeRequest;
+import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
 import com.example.intern_service.repository.FlyerRepository;
 import com.example.intern_service.repository.JobCategoryRepository;
@@ -11,14 +13,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,6 +71,9 @@ class NoticeServiceTests {
         Notice notice = new Notice();
         notice.setId("draft-id");
         notice.setStatus("DRAFT");
+        notice.setTitle("Developer Intern");
+        notice.setCategoryId("category-id");
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
         when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -73,6 +81,158 @@ class NoticeServiceTests {
 
         assertEquals("PUBLISHED", result.status());
         assertEquals("draft-id", result.id());
+        assertNotNull(notice.getPublishedAt());
+        assertNotNull(notice.getUpdatedAt());
+    }
+
+    @Test
+    void createSavesAValidDraft() {
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = noticeService.create(request("Developer Intern", "category-id"), "Staff");
+
+        assertEquals("DRAFT", result.status());
+        assertEquals("Developer Intern", result.title());
+        assertEquals("category-id", result.categoryId());
+        assertEquals("Staff", result.createdBy());
+        verify(notices).save(any(Notice.class));
+    }
+
+    @Test
+    void createRejectsBlankTitle() {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.create(request("  ", "category-id"), "Staff"));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void createRejectsUnknownOrInactiveCategory() {
+        when(categories.findById("category-id")).thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.create(request("Developer Intern", "category-id"), "Staff"));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void updateSavesAValidDraft() {
+        Notice notice = draftNotice("draft-id");
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = noticeService.update("draft-id", request("Updated title", "category-id"));
+
+        assertEquals("Updated title", result.title());
+        assertEquals("DRAFT", result.status());
+        assertNotNull(notice.getUpdatedAt());
+        verify(notices).save(notice);
+    }
+
+    @Test
+    void updateRejectsBlankTitle() {
+        Notice notice = draftNotice("draft-id");
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.update("draft-id", request(" ", "category-id")));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void updateRejectsPublishedNotice() {
+        Notice notice = draftNotice("published-id");
+        notice.setStatus("PUBLISHED");
+        when(notices.findById("published-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.update("published-id", request("Updated title", "category-id")));
+
+        assertEquals(409, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void publishRejectsIncompleteDraft() {
+        Notice notice = draftNotice("draft-id");
+        notice.setCategoryId(null);
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class, () -> noticeService.publish("draft-id"));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void publishRejectsAlreadyPublishedNotice() {
+        Notice notice = draftNotice("published-id");
+        notice.setStatus("PUBLISHED");
+        when(notices.findById("published-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class, () -> noticeService.publish("published-id"));
+
+        assertEquals(409, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void closeChangesPublishedNoticeToClosed() {
+        Notice notice = draftNotice("published-id");
+        notice.setStatus("PUBLISHED");
+        when(notices.findById("published-id")).thenReturn(Optional.of(notice));
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = noticeService.close("published-id");
+
+        assertEquals("CLOSED", result.status());
+        assertNotNull(notice.getUpdatedAt());
+        verify(notices).save(notice);
+    }
+
+    @Test
+    void rejectsInvalidStatusTransitions() {
+        Notice draft = draftNotice("draft-id");
+        Notice closed = draftNotice("closed-id");
+        closed.setStatus("CLOSED");
+        when(notices.findById("draft-id")).thenReturn(Optional.of(draft));
+        when(notices.findById("closed-id")).thenReturn(Optional.of(closed));
+
+        ResponseStatusException closeDraftError = assertThrows(
+                ResponseStatusException.class, () -> noticeService.close("draft-id"));
+        ResponseStatusException publishClosedError = assertThrows(
+                ResponseStatusException.class, () -> noticeService.publish("closed-id"));
+
+        assertEquals(409, closeDraftError.getStatusCode().value());
+        assertEquals(409, publishClosedError.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void missingNoticeIdsReturnNotFound() {
+        when(notices.findById(any())).thenReturn(Optional.empty());
+
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> noticeService.update("missing-id", request("Title", "category-id"))).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> noticeService.publish("missing-id")).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> noticeService.close("missing-id")).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> noticeService.deleteDraft("missing-id")).getStatusCode().value());
     }
 
     @Test
@@ -87,5 +247,27 @@ class NoticeServiceTests {
 
         assertEquals(409, error.getStatusCode().value());
         verify(notices, times(0)).delete(any(Notice.class));
+    }
+
+    private static NoticeRequest request(String title, String categoryId) {
+        return new NoticeRequest(title, null, null, categoryId, null, null, null, null, null,
+                null, null, null, null, null, null);
+    }
+
+    private static Notice draftNotice(String id) {
+        Notice notice = new Notice();
+        notice.setId(id);
+        notice.setStatus("DRAFT");
+        notice.setTitle("Developer Intern");
+        notice.setCategoryId("category-id");
+        notice.setCreatedAt(Instant.now());
+        return notice;
+    }
+
+    private static JobCategory activeCategory(String id) {
+        JobCategory category = new JobCategory();
+        category.setId(id);
+        category.setActive(true);
+        return category;
     }
 }
