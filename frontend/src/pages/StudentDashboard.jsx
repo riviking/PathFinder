@@ -206,7 +206,9 @@ export default function StudentDashboard() {
                     <div className="notice-grid">
                         {filteredNotices.map((notice) => (
                             <article className="notice-card" key={notice.id}>
-                                {notice.flyerImageUrl && <img className="notice-flyer-thumb" src={notice.flyerImageUrl} alt={`${notice.title} flyer`} loading="lazy" />}
+                                {notice.flyerImageUrl && (!notice.flyerContentType || notice.flyerContentType.startsWith('image/')) && (
+                                    <img className="notice-flyer-thumb" src={notice.flyerImageUrl} alt={`${notice.title} flyer`} loading="lazy" />
+                                )}
                                 <div className="notice-card-heading">
                                     <div>
                                         <h3>{notice.title}</h3>

@@ -3,6 +3,7 @@ package com.example.intern_service.service;
 import com.example.intern_service.dto.NoticeRequest;
 import com.example.intern_service.dto.PublishNoticeRequest;
 import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
+import com.example.intern_service.model.Flyer;
 import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
 import com.example.intern_service.repository.FlyerRepository;
@@ -38,6 +39,9 @@ class NoticeServiceTests {
 
     @Mock
     private FlyerRepository flyers;
+
+    @Mock
+    private FlyerService flyerService;
 
     @InjectMocks
     private NoticeService noticeService;
@@ -78,6 +82,8 @@ class NoticeServiceTests {
         notice.setDeadline(Instant.now().plusSeconds(3600));
         when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
         when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = noticeService.publish("draft-id", publishRequest(true, false));
@@ -94,6 +100,8 @@ class NoticeServiceTests {
         notice.setDeadline(Instant.now().minusSeconds(1));
         when(notices.findById("expired-id")).thenReturn(Optional.of(notice));
         when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("expired-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
 
         ExpiredDeadlineConfirmationRequiredException error = assertThrows(
                 ExpiredDeadlineConfirmationRequiredException.class,
@@ -126,6 +134,8 @@ class NoticeServiceTests {
         notice.setDeadline(Instant.now().minusSeconds(1));
         when(notices.findById("expired-id")).thenReturn(Optional.of(notice));
         when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("expired-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
         when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = noticeService.publish("expired-id", publishRequest(true, true));
@@ -140,6 +150,9 @@ class NoticeServiceTests {
         Notice notice = draftNotice("draft-id");
         notice.setDeadline(Instant.now().plusSeconds(3600));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
 
         ResponseStatusException missing = assertThrows(
                 ResponseStatusException.class,
@@ -163,6 +176,8 @@ class NoticeServiceTests {
         notice.setDeadline(Instant.now().plusSeconds(3600));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
         when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
 
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
@@ -256,6 +271,39 @@ class NoticeServiceTests {
         notice.setCategoryId(null);
         notice.setDeadline(Instant.now().plusSeconds(3600));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(true, false)));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void publishRejectsDraftWithoutAvailableOriginalFlyer() {
+        Notice notice = draftNotice("draft-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(true, false)));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void publishRejectsUnavailableOriginalFlyer() {
+        Notice notice = draftNotice("draft-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(false);
 
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
@@ -365,5 +413,13 @@ class NoticeServiceTests {
         category.setId(id);
         category.setActive(true);
         return category;
+    }
+
+    private static Flyer validFlyer() {
+        Flyer flyer = new Flyer();
+        flyer.setNoticeId("draft-id");
+        flyer.setContentType("application/pdf");
+        flyer.setSize(5);
+        return flyer;
     }
 }

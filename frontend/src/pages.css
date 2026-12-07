@@ -112,6 +112,11 @@
 .detail-facts { display: grid; gap: 10px; }
 .flyer-preview { display: grid; gap: 8px; max-width: 320px; border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: #fff; cursor: zoom-in; color: var(--primary); font: inherit; }
 .flyer-preview img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; }
+.flyer-document-preview { display: block; width: 100%; min-height: 640px; margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.flyer-admin-preview { display: block; width: 100%; min-height: 520px; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.flyer-admin-image-preview { display: block; max-width: min(100%, 520px); max-height: 520px; margin-top: 12px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; }
+.admin-flyer-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.admin-flyer-field input[type='file'] { max-width: 100%; }
 .flyer-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgb(0 0 0 / 75%); }
 .flyer-dialog { position: relative; max-width: min(100%, 1100px); max-height: 100%; padding: 52px 16px 16px; background: var(--card); border-radius: 10px; }
 .flyer-dialog img { display: block; max-width: 100%; max-height: calc(100svh - 120px); margin: 0 auto; object-fit: contain; }

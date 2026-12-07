@@ -2,6 +2,7 @@ package com.example.intern_service.controller;
 
 import com.example.intern_service.dto.PublishNoticeRequest;
 import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
+import com.example.intern_service.service.FlyerService;
 import com.example.intern_service.service.NoticeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.Instant;
 
@@ -20,6 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,11 +33,14 @@ class AdminNoticeControllerTests {
     @Mock
     private NoticeService noticeService;
 
+    @Mock
+    private FlyerService flyerService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminNoticeController(noticeService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminNoticeController(noticeService, flyerService))
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
     }
@@ -98,5 +104,16 @@ class AdminNoticeControllerTests {
                         "The application deadline has expired. Confirm publication to proceed."))
                 .andExpect(jsonPath("$.code").value("EXPIRED_DEADLINE_CONFIRMATION_REQUIRED"))
                 .andExpect(jsonPath("$.deadline").value("2025-01-01T00:00:00Z"));
+    }
+
+    @Test
+    void flyerUploadUsesMultipartContractAndCreatedStatus() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "flyer.pdf", "application/pdf", "%PDF-1.7".getBytes());
+
+        mockMvc.perform(multipart("/api/admin/notices/draft-id/flyer").file(file))
+                .andExpect(status().isCreated());
+
+        verify(flyerService).uploadToDraft(eq("draft-id"), any(), eq("Staff"));
     }
 }

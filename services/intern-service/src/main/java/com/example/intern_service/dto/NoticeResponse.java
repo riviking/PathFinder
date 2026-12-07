@@ -22,4 +22,6 @@ public record NoticeResponse(
         List<Integer> eligibleYears,
         List<String> eligibleFaculties,
         Instant publishedAt,
-        String flyerImageUrl) {}
+        String flyerImageUrl,
+        String flyerContentType,
+        String flyerDownloadUrl) {}

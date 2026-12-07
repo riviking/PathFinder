@@ -24,4 +24,5 @@ public record AdminNoticeResponse(
         Instant updatedAt,
         String createdBy,
         int targetedCount,
-        int viewedCount) {}
+        int viewedCount,
+        boolean flyerAvailable) {}
