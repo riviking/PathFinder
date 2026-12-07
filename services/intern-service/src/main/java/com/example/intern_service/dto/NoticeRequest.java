@@ -6,10 +6,10 @@ import java.time.Instant;
 import java.util.List;
 
 public record NoticeRequest(
-        @NotBlank String title,
+        @NotBlank(message = "Title is required.") String title,
         String company,
         String description,
-        String categoryId,
+        @NotBlank(message = "Select an active job category.") String categoryId,
         String workMode,
         String location,
         String duration,
