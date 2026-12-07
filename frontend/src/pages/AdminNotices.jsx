@@ -32,6 +32,7 @@ export default function AdminNotices() {
     const [categories, setCategories] = useState([])
     const [creating, setCreating] = useState(false)
     const [editingId, setEditingId] = useState('')
+    const [statusChangeId, setStatusChangeId] = useState('')
     const [form, setForm] = useState(emptyNoticeForm)
 
     async function load() {
@@ -70,14 +71,57 @@ export default function AdminNotices() {
     }), [notices, query, status])
 
     async function changeStatus(notice, nextStatus) {
+        if (nextStatus === 'PUBLISHED') {
+            await publishNotice(notice)
+            return
+        }
         setError('')
         setMessage('')
+        setStatusChangeId(notice.id)
         try {
             await api(`/api/admin/notices/${encodeURIComponent(notice.id)}/${nextStatus.toLowerCase()}`, { method: 'PATCH' })
             setMessage(`Notice ${nextStatus.toLowerCase()} successfully.`)
             await load()
         } catch (err) {
             setError(err.message)
+        } finally {
+            setStatusChangeId('')
+        }
+    }
+
+    async function publishNotice(notice) {
+        if (!window.confirm(`Confirm that "${notice.title}" is ready for publication and should become visible to students?`)) return
+        setError('')
+        setMessage('')
+        setStatusChangeId(notice.id)
+        const publish = (confirmExpiredDeadline) => api(
+            `/api/admin/notices/${encodeURIComponent(notice.id)}/publish`,
+            {
+                method: 'PATCH',
+                body: { confirmed: true, confirmExpiredDeadline },
+            },
+        )
+        try {
+            try {
+                await publish(false)
+            } catch (err) {
+                if (err.code !== 'EXPIRED_DEADLINE_CONFIRMATION_REQUIRED') throw err
+                const deadline = err.deadline
+                    ? new Date(err.deadline).toLocaleString()
+                    : 'the stated deadline'
+                const warning = `${err.message}\n\nDeadline: ${deadline}\n\nPublish anyway?`
+                if (!window.confirm(warning)) {
+                    setMessage('Publication cancelled.')
+                    return
+                }
+                await publish(true)
+            }
+            setMessage('Notice published successfully.')
+            await load()
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setStatusChangeId('')
         }
     }
 
@@ -239,12 +283,16 @@ export default function AdminNotices() {
                                                     {notice.status === 'DRAFT' && (
                                                         <>
                                                             <button className="btn secondary small" onClick={() => editNotice(notice)}>Edit</button>
-                                                            <button className="btn small" onClick={() => changeStatus(notice, 'PUBLISHED')}>Publish</button>
+                                                            <button className="btn small" disabled={statusChangeId === notice.id} onClick={() => changeStatus(notice, 'PUBLISHED')}>
+                                                                {statusChangeId === notice.id ? 'Publishing...' : 'Publish'}
+                                                            </button>
                                                             <button className="btn danger small" onClick={() => remove(notice)}>Delete</button>
                                                         </>
                                                     )}
                                                     {notice.status === 'PUBLISHED' && (
-                                                        <button className="btn secondary small" onClick={() => changeStatus(notice, 'CLOSED')}>Close</button>
+                                                        <button className="btn secondary small" disabled={statusChangeId === notice.id} onClick={() => changeStatus(notice, 'CLOSED')}>
+                                                            {statusChangeId === notice.id ? 'Closing...' : 'Close'}
+                                                        </button>
                                                     )}
                                                 </div>
                                             </td>
