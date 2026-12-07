@@ -29,4 +29,9 @@ public class Notice {
     private List<String> eligibleFaculties;
     private String status;
     private Instant publishedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private String createdBy;
+    private int targetedCount;
+    private int viewedCount;
 }

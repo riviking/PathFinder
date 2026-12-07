@@ -23,8 +23,9 @@ export default function Layout({ title, subtitle, back, children }) {
                             Internship opportunities
                         </NavLink>
                         {isStudent && <NavLink to="/profile">My Profile</NavLink>}
-                        {isStudent && <NavLink to="/profile#my-internships">My Internships</NavLink>}
+                        {isStudent && <NavLink to="/deadlines">My deadlines</NavLink>}
                         {user?.role === 'ADMIN' && <NavLink to="/admin/staff">Staff accounts</NavLink>}
+                        {(user?.role === 'ADMIN' || user?.role === 'STAFF') && <NavLink to="/admin/notices">Notice management</NavLink>}
                         {user ? (
                             <>
                                 <span className="who">{user.role === 'ADMIN' ? 'Admin' : user.role === 'STAFF' ? 'Staff' : user.email}</span>

@@ -3,6 +3,8 @@ package com.example.intern_service.service;
 import com.example.intern_service.dto.CategoryResponse;
 import com.example.intern_service.dto.FlyerResponse;
 import com.example.intern_service.dto.NoticeResponse;
+import com.example.intern_service.dto.AdminNoticeResponse;
+import com.example.intern_service.dto.NoticeRequest;
 import com.example.intern_service.model.Flyer;
 import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
@@ -16,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.time.Instant;
 import java.util.stream.Collectors;
 
 @Service
@@ -57,6 +60,100 @@ public class NoticeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Flyer not found."));
         return new FlyerResponse(noticeId, flyer.getContentType(), flyer.getSize(),
                 "/api/flyers/" + noticeId + "/image");
+    }
+
+    public List<AdminNoticeResponse> findAllForAdmin() {
+        return notices.findAllByOrderByCreatedAtDesc().stream()
+                .map(this::toAdminResponse)
+                .toList();
+    }
+
+    public AdminNoticeResponse create(NoticeRequest request, String creator) {
+        Notice notice = new Notice();
+        applyRequest(notice, request);
+        Instant now = Instant.now();
+        notice.setStatus("DRAFT");
+        notice.setCreatedAt(now);
+        notice.setUpdatedAt(now);
+        notice.setCreatedBy(creator);
+        notice.setTargetedCount(0);
+        notice.setViewedCount(0);
+        return toAdminResponse(notices.save(notice));
+    }
+
+    public AdminNoticeResponse update(String noticeId, NoticeRequest request) {
+        Notice notice = findAny(noticeId);
+        if (!"DRAFT".equals(notice.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be edited.");
+        }
+        applyRequest(notice, request);
+        notice.setUpdatedAt(Instant.now());
+        return toAdminResponse(notices.save(notice));
+    }
+
+    public AdminNoticeResponse publish(String noticeId) {
+        Notice notice = findAny(noticeId);
+        if (!"DRAFT".equals(notice.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be published.");
+        }
+        Instant now = Instant.now();
+        notice.setStatus("PUBLISHED");
+        notice.setPublishedAt(now);
+        notice.setUpdatedAt(now);
+        return toAdminResponse(notices.save(notice));
+    }
+
+    public AdminNoticeResponse close(String noticeId) {
+        Notice notice = findAny(noticeId);
+        if (!"PUBLISHED".equals(notice.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only published notices can be closed.");
+        }
+        notice.setStatus("CLOSED");
+        notice.setUpdatedAt(Instant.now());
+        return toAdminResponse(notices.save(notice));
+    }
+
+    public void deleteDraft(String noticeId) {
+        Notice notice = findAny(noticeId);
+        if (!"DRAFT".equals(notice.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be deleted.");
+        }
+        notices.delete(notice);
+    }
+
+    private Notice findAny(String noticeId) {
+        return notices.findById(noticeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Internship notice not found."));
+    }
+
+    private void applyRequest(Notice notice, NoticeRequest request) {
+        notice.setTitle(request.title());
+        notice.setCompany(request.company());
+        notice.setDescription(request.description());
+        notice.setCategoryId(request.categoryId());
+        notice.setWorkMode(request.workMode());
+        notice.setLocation(request.location());
+        notice.setDuration(request.duration());
+        notice.setCompensation(request.compensation());
+        notice.setCompensationDetail(request.compensationDetail());
+        notice.setDeadline(request.deadline());
+        notice.setApplicationLink(request.applicationLink());
+        notice.setApplicationEmail(request.applicationEmail());
+        notice.setApplicationInstructions(request.applicationInstructions());
+        notice.setEligibleYears(request.eligibleYears());
+        notice.setEligibleFaculties(request.eligibleFaculties());
+    }
+
+    private AdminNoticeResponse toAdminResponse(Notice notice) {
+        return new AdminNoticeResponse(
+                notice.getId(), notice.getTitle(), notice.getCompany(), notice.getStatus(),
+                notice.getDeadline(), notice.getDescription(), notice.getCategoryId(),
+                notice.getWorkMode(), notice.getLocation(), notice.getDuration(),
+                notice.getCompensation(), notice.getCompensationDetail(),
+                notice.getApplicationLink(), notice.getApplicationEmail(),
+                notice.getApplicationInstructions(), notice.getEligibleYears(),
+                notice.getEligibleFaculties(), notice.getCreatedAt(), notice.getUpdatedAt(),
+                notice.getCreatedBy(), notice.getTargetedCount(), notice.getViewedCount());
     }
 
     private NoticeResponse toResponse(Notice notice, Map<String, String> categoryNames) {
