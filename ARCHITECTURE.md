@@ -44,6 +44,7 @@ dispatches. JWT subjects contain the MongoDB user ID.
 
 **IMPLEMENTED**
 
+- Spring Boot application on port `8082`
 - Read published notices
 - Read active categories
 - Read flyer metadata
@@ -111,4 +112,3 @@ Intern-service does not currently validate JWTs.
 - intern-service Dockerfile
 - intern-service Docker Compose service
 - Production separation/configuration for intern-service
-- Confirmed intern-service runtime port
