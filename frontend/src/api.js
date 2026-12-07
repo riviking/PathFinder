@@ -22,6 +22,8 @@ export async function api(path, { method = 'GET', body } = {}) {
         if (res.status === 401 && token) window.dispatchEvent(new Event('pathfinder:unauthorized'))
         const err = new Error(data?.message || `Request failed (${res.status})`)
         err.status = res.status
+        err.code = data?.code
+        err.deadline = data?.deadline
         throw err
     }
     return data

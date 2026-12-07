@@ -5,6 +5,8 @@ import com.example.intern_service.dto.FlyerResponse;
 import com.example.intern_service.dto.NoticeResponse;
 import com.example.intern_service.dto.AdminNoticeResponse;
 import com.example.intern_service.dto.NoticeRequest;
+import com.example.intern_service.dto.PublishNoticeRequest;
+import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
 import com.example.intern_service.model.Flyer;
 import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
@@ -94,13 +96,33 @@ public class NoticeService {
         return toAdminResponse(notices.save(notice));
     }
 
-    public AdminNoticeResponse publish(String noticeId) {
+    public AdminNoticeResponse publish(String noticeId, PublishNoticeRequest confirmation) {
         Notice notice = findAny(noticeId);
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be published.");
         }
         validateDraftFields(notice.getTitle(), notice.getCategoryId());
+        if (notice.getDeadline() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An application deadline is required before publication. Edit the draft to assign one.");
+        }
+        if (confirmation == null || !Boolean.TRUE.equals(confirmation.confirmed())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Confirm that this draft is ready for publication.");
+        }
+        if (confirmation.confirmExpiredDeadline() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Specify whether expired-deadline publication is confirmed.");
+        }
         Instant now = Instant.now();
+        boolean deadlineExpired = notice.getDeadline().isBefore(now);
+        if (deadlineExpired && !confirmation.confirmExpiredDeadline()) {
+            throw new ExpiredDeadlineConfirmationRequiredException(notice.getDeadline());
+        }
+        if (!deadlineExpired && confirmation.confirmExpiredDeadline()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Expired-deadline confirmation is only valid for an expired deadline.");
+        }
         notice.setStatus("PUBLISHED");
         notice.setPublishedAt(now);
         notice.setUpdatedAt(now);

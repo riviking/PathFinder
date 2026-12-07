@@ -1,6 +1,7 @@
 package com.example.intern_service.controller;
 
 import com.example.intern_service.dto.ApiErrorResponse;
+import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,6 +14,14 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(ExpiredDeadlineConfirmationRequiredException.class)
+    public ResponseEntity<ApiErrorResponse> handleExpiredDeadlineConfirmation(
+            ExpiredDeadlineConfirmationRequiredException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(
+                HttpStatus.CONFLICT.value(), exception.getMessage(),
+                "EXPIRED_DEADLINE_CONFIRMATION_REQUIRED", exception.getDeadline()));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiErrorResponse> handleResponseStatusException(ResponseStatusException exception) {
         int status = exception.getStatusCode().value();

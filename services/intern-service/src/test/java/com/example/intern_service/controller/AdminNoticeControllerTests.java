@@ -1,16 +1,18 @@
 package com.example.intern_service.controller;
 
+import com.example.intern_service.dto.PublishNoticeRequest;
+import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
 import com.example.intern_service.service.NoticeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,14 +63,40 @@ class AdminNoticeControllerTests {
     }
 
     @Test
-    void serviceErrorsUseConsistentErrorResponse() throws Exception {
-        when(noticeService.publish("missing-id"))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Internship notice not found."));
+    void publishRequiresBothConfirmationFields() throws Exception {
+        mockMvc.perform(patch("/api/admin/notices/draft-id/publish")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmed\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
 
-        mockMvc.perform(patch("/api/admin/notices/missing-id/publish"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.status").value(404))
-                .andExpect(jsonPath("$.message").value("Internship notice not found."));
+        verifyNoInteractions(noticeService);
+    }
+
+    @Test
+    void publishPassesExplicitConfirmationToService() throws Exception {
+        mockMvc.perform(patch("/api/admin/notices/draft-id/publish")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmed\":true,\"confirmExpiredDeadline\":false}"))
+                .andExpect(status().isOk());
+
+        verify(noticeService).publish("draft-id", new PublishNoticeRequest(true, false));
+    }
+
+    @Test
+    void serviceErrorsUseConsistentErrorResponse() throws Exception {
+        Instant deadline = Instant.parse("2025-01-01T00:00:00Z");
+        when(noticeService.publish(eq("expired-id"), any(PublishNoticeRequest.class)))
+                .thenThrow(new ExpiredDeadlineConfirmationRequiredException(deadline));
+
+        mockMvc.perform(patch("/api/admin/notices/expired-id/publish")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmed\":true,\"confirmExpiredDeadline\":false}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value(
+                        "The application deadline has expired. Confirm publication to proceed."))
+                .andExpect(jsonPath("$.code").value("EXPIRED_DEADLINE_CONFIRMATION_REQUIRED"))
+                .andExpect(jsonPath("$.deadline").value("2025-01-01T00:00:00Z"));
     }
 }

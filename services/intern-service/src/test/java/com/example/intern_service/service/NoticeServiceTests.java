@@ -1,6 +1,8 @@
 package com.example.intern_service.service;
 
 import com.example.intern_service.dto.NoticeRequest;
+import com.example.intern_service.dto.PublishNoticeRequest;
+import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
 import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
 import com.example.intern_service.repository.FlyerRepository;
@@ -73,16 +75,101 @@ class NoticeServiceTests {
         notice.setStatus("DRAFT");
         notice.setTitle("Developer Intern");
         notice.setCategoryId("category-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
         when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
         when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = noticeService.publish("draft-id");
+        var result = noticeService.publish("draft-id", publishRequest(true, false));
 
         assertEquals("PUBLISHED", result.status());
         assertEquals("draft-id", result.id());
         assertNotNull(notice.getPublishedAt());
         assertNotNull(notice.getUpdatedAt());
+    }
+
+    @Test
+    void expiredDraftRequiresAdditionalConfirmation() {
+        Notice notice = draftNotice("expired-id");
+        notice.setDeadline(Instant.now().minusSeconds(1));
+        when(notices.findById("expired-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+
+        ExpiredDeadlineConfirmationRequiredException error = assertThrows(
+                ExpiredDeadlineConfirmationRequiredException.class,
+                () -> noticeService.publish("expired-id", publishRequest(true, false)));
+
+        assertEquals(notice.getDeadline(), error.getDeadline());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void draftWithoutDeadlineCannotBePublished() {
+        Notice notice = draftNotice("draft-id");
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(true, false)));
+
+        assertEquals(400, error.getStatusCode().value());
+        assertEquals(
+                "An application deadline is required before publication. Edit the draft to assign one.",
+                error.getReason());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void expiredDraftPublishesAfterBothConfirmations() {
+        Notice notice = draftNotice("expired-id");
+        notice.setDeadline(Instant.now().minusSeconds(1));
+        when(notices.findById("expired-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = noticeService.publish("expired-id", publishRequest(true, true));
+
+        assertEquals("PUBLISHED", result.status());
+        assertNotNull(notice.getPublishedAt());
+        verify(notices).save(notice);
+    }
+
+    @Test
+    void publicationRejectsMissingOrFalseReadinessConfirmation() {
+        Notice notice = draftNotice("draft-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+
+        ResponseStatusException missing = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", new PublishNoticeRequest(null, false)));
+        ResponseStatusException missingDeadlineConfirmation = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", new PublishNoticeRequest(true, null)));
+        ResponseStatusException declined = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(false, false)));
+
+        assertEquals(400, missing.getStatusCode().value());
+        assertEquals(400, missingDeadlineConfirmation.getStatusCode().value());
+        assertEquals(400, declined.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
+    }
+
+    @Test
+    void publicationRejectsUnexpectedExpiredDeadlineConfirmation() {
+        Notice notice = draftNotice("draft-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(true, true)));
+
+        assertEquals(400, error.getStatusCode().value());
+        verify(notices, never()).save(any(Notice.class));
     }
 
     @Test
@@ -167,10 +254,12 @@ class NoticeServiceTests {
     void publishRejectsIncompleteDraft() {
         Notice notice = draftNotice("draft-id");
         notice.setCategoryId(null);
+        notice.setDeadline(Instant.now().plusSeconds(3600));
         when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
 
         ResponseStatusException error = assertThrows(
-                ResponseStatusException.class, () -> noticeService.publish("draft-id"));
+                ResponseStatusException.class,
+                () -> noticeService.publish("draft-id", publishRequest(true, false)));
 
         assertEquals(400, error.getStatusCode().value());
         verify(notices, never()).save(any(Notice.class));
@@ -183,7 +272,8 @@ class NoticeServiceTests {
         when(notices.findById("published-id")).thenReturn(Optional.of(notice));
 
         ResponseStatusException error = assertThrows(
-                ResponseStatusException.class, () -> noticeService.publish("published-id"));
+                ResponseStatusException.class,
+                () -> noticeService.publish("published-id", publishRequest(true, false)));
 
         assertEquals(409, error.getStatusCode().value());
         verify(notices, never()).save(any(Notice.class));
@@ -214,7 +304,8 @@ class NoticeServiceTests {
         ResponseStatusException closeDraftError = assertThrows(
                 ResponseStatusException.class, () -> noticeService.close("draft-id"));
         ResponseStatusException publishClosedError = assertThrows(
-                ResponseStatusException.class, () -> noticeService.publish("closed-id"));
+                ResponseStatusException.class,
+                () -> noticeService.publish("closed-id", publishRequest(true, false)));
 
         assertEquals(409, closeDraftError.getStatusCode().value());
         assertEquals(409, publishClosedError.getStatusCode().value());
@@ -228,7 +319,8 @@ class NoticeServiceTests {
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> noticeService.update("missing-id", request("Title", "category-id"))).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class,
-                () -> noticeService.publish("missing-id")).getStatusCode().value());
+                () -> noticeService.publish("missing-id", publishRequest(true, false)))
+                .getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class,
                 () -> noticeService.close("missing-id")).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class,
@@ -252,6 +344,10 @@ class NoticeServiceTests {
     private static NoticeRequest request(String title, String categoryId) {
         return new NoticeRequest(title, null, null, categoryId, null, null, null, null, null,
                 null, null, null, null, null, null);
+    }
+
+    private static PublishNoticeRequest publishRequest(boolean confirmed, boolean confirmExpiredDeadline) {
+        return new PublishNoticeRequest(confirmed, confirmExpiredDeadline);
     }
 
     private static Notice draftNotice(String id) {

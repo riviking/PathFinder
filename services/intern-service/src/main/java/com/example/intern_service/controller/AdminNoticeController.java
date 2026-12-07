@@ -2,6 +2,7 @@ package com.example.intern_service.controller;
 
 import com.example.intern_service.dto.AdminNoticeResponse;
 import com.example.intern_service.dto.NoticeRequest;
+import com.example.intern_service.dto.PublishNoticeRequest;
 import com.example.intern_service.service.NoticeService;
 import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
@@ -43,8 +44,9 @@ public class AdminNoticeController {
     }
 
     @PatchMapping("/{noticeId}/publish")
-    public AdminNoticeResponse publish(@PathVariable String noticeId) {
-        return noticeService.publish(noticeId);
+    public AdminNoticeResponse publish(@PathVariable String noticeId,
+                                       @Valid @RequestBody PublishNoticeRequest confirmation) {
+        return noticeService.publish(noticeId, confirmation);
     }
 
     @PatchMapping("/{noticeId}/close")
