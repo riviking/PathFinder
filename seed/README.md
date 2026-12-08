@@ -35,3 +35,14 @@ names and metadata are imported.
 Import `notices` before `notice_views` and `flyers` so the referenced notices
 are present first. This manual Atlas import is separate from `seed.ps1` and
 `seed.sh`, which seed local Docker databases.
+
+## Run locally (MongoDB Atlas)
+
+1. Create a free Atlas cluster, a database user, and allow network access.
+2. Create `services/user-service/.env`:
+   MONGODB_URI=mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/user_db?retryWrites=true&w=majority
+3. Load seed data (needs MongoDB Database Tools + mongosh): `.\seed\seed-atlas.ps1`
+4. Run: `cd services\user-service; .\mvnw.cmd spring-boot:run`
+5. Frontend: `cd frontend; npm install; npm run dev`
+
+Test logins use the password `ChangeMe123!`. Never commit `.env`.
