@@ -37,6 +37,8 @@ public class InternalController {
         EmailDispatch d = new EmailDispatch();
         d.setNoticeId(n.noticeId());
         d.setTitle(n.title());
+        d.setCompany(n.company());
+        d.setDeadline(n.deadline());
         d.setTargetedCount(students.size());
         d.setStatus("SENDING");
         d.setCreatedAt(Instant.now());
