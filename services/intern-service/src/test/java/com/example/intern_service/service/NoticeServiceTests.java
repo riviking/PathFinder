@@ -32,6 +32,9 @@ import static org.mockito.Mockito.times;
 @ExtendWith(MockitoExtension.class)
 class NoticeServiceTests {
     @Mock
+    private UserServiceNotifier userServiceNotifier;
+
+    @Mock
     private NoticeRepository notices;
 
     @Mock

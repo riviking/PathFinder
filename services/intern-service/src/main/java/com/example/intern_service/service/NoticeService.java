@@ -33,11 +33,14 @@ public class NoticeService {
     private final JobCategoryRepository categories;
     private final FlyerRepository flyers;
     private final FlyerService flyerService;
+    private final UserServiceNotifier userServiceNotifier;
 
     public List<NoticeResponse> findPublished() {
         Map<String, String> categoryNames = categories.findByActiveTrueOrderByNameAsc().stream()
                 .collect(Collectors.toMap(JobCategory::getId, JobCategory::getName));
+        Instant now = Instant.now();
         return notices.findByStatusOrderByPublishedAtDesc(PUBLISHED).stream()
+                .filter(notice -> notice.getDeadline() == null || !notice.getDeadline().isBefore(now))
                 .map(notice -> toResponse(notice, categoryNames))
                 .toList();
     }
@@ -138,7 +141,11 @@ public class NoticeService {
         notice.setStatus("PUBLISHED");
         notice.setPublishedAt(now);
         notice.setUpdatedAt(now);
-        return toAdminResponse(notices.save(notice));
+        Notice saved = notices.save(notice);
+        userServiceNotifier.noticePublished(saved.getId(), saved.getTitle(), saved.getCompany(),
+                saved.getDeadline(), saved.getCategoryId());
+        return toAdminResponse(saved);
+
     }
 
     public AdminNoticeResponse close(String noticeId) {
