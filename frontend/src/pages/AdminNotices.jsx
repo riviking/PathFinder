@@ -110,7 +110,7 @@ export default function AdminNotices() {
         setMessage('')
         setStatusChangeId(notice.id)
         try {
-            await api(`/api/admin/notices/${encodeURIComponent(notice.id)}/${nextStatus.toLowerCase()}`, { method: 'PATCH' })
+            await api(`/api/admin/notices/${encodeURIComponent(notice.id)}/close`, { method: 'PATCH' })
             setMessage(`Notice ${nextStatus.toLowerCase()} successfully.`)
             await load()
         } catch (err) {
