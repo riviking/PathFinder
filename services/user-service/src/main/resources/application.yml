@@ -1,7 +1,5 @@
 server:
   port: 8081
-  error:
-    include-message: always
 spring:
   config:
     import: optional:file:.env[.properties]
@@ -19,8 +17,10 @@ spring:
     uri: ${MONGODB_URI:mongodb://localhost:27017/user_db}
   data:
     mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/user_db}
       auto-index-creation: true
+  web:
+    error:
+      include-message: always
 app:
   internal-key: ${INTERNAL_KEY:dev-internal-key-change-me}
   jwt:
