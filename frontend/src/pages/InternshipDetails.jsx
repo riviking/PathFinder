@@ -38,6 +38,10 @@ export default function InternshipDetails() {
     const [flyerOpen, setFlyerOpen] = useState(false)
     const [flyerError, setFlyerError] = useState(false)
     const applicationUrl = getApplicationUrl(notice?.applicationLink)
+    const flyerIsImage = !notice?.flyerContentType || notice.flyerContentType.startsWith('image/')
+    const flyerIsPdf = notice?.flyerContentType === 'application/pdf'
+    const flyerDownloadUrl = notice?.flyerDownloadUrl
+        || notice?.flyerImageUrl?.replace(/\/image$/, '/download')
 
     useEffect(() => {
         let active = true
@@ -172,17 +176,31 @@ export default function InternshipDetails() {
                     <section className="card">
                         <h2>Internship flyer</h2>
                         {!notice.flyerImageUrl && <p className="hint">No flyer is available for this internship.</p>}
-                        {notice.flyerImageUrl && flyerError && <p className="msg error">The flyer image could not be loaded from MongoDB.</p>}
-                        {notice.flyerImageUrl && !flyerError && (
+                        {notice.flyerImageUrl && flyerError && <p className="msg error">The flyer preview could not be loaded.</p>}
+                        {notice.flyerImageUrl && (
+                            <div className="btn-row">
+                                <a className="btn secondary" href={notice.flyerImageUrl} target="_blank" rel="noreferrer">Preview original flyer</a>
+                                {flyerDownloadUrl && <a className="btn" href={flyerDownloadUrl}>Download original flyer</a>}
+                            </div>
+                        )}
+                        {notice.flyerImageUrl && flyerIsImage && !flyerError && (
                             <button className="flyer-preview" type="button" onClick={() => setFlyerOpen(true)} aria-label="Enlarge internship flyer">
                                 <img src={notice.flyerImageUrl} alt={`${notice.title} flyer`} onError={() => setFlyerError(true)} />
                                 <span>Open flyer</span>
                             </button>
                         )}
+                        {notice.flyerImageUrl && flyerIsPdf && !flyerError && (
+                            <iframe
+                                className="flyer-document-preview"
+                                src={notice.flyerImageUrl}
+                                title={`${notice.title} flyer`}
+                                onError={() => setFlyerError(true)}
+                            />
+                        )}
                     </section>
                 </>
             )}
-            {flyerOpen && notice?.flyerImageUrl && (
+            {flyerOpen && notice?.flyerImageUrl && flyerIsImage && (
                 <div className="flyer-overlay" role="presentation" onClick={() => setFlyerOpen(false)}>
                     <div className="flyer-dialog" role="dialog" aria-modal="true" aria-label={`${notice.title} flyer`} onClick={(event) => event.stopPropagation()}>
                         <button className="btn secondary small flyer-close" type="button" onClick={() => setFlyerOpen(false)}>Close flyer</button>
