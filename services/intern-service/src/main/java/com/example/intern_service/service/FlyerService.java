@@ -120,6 +120,12 @@ public class FlyerService {
         }
     }
 
+    /** Cheap check (no GridFS query) used when listing many notices. */
+    public boolean hasValidMetadata(Flyer flyer) {
+        return flyer != null && isSupportedContentType(flyer.getContentType())
+                && flyer.getSize() > 0 && flyer.getSize() <= maxFileSize.toBytes();
+    }
+
     public boolean isAvailable(Flyer flyer) {
         if (flyer == null || !isSupportedContentType(flyer.getContentType())
                 || flyer.getSize() <= 0 || flyer.getSize() > maxFileSize.toBytes()) {

@@ -24,7 +24,8 @@ public class UserServiceNotifier {
         this.internalKey = internalKey;
     }
 
-    public void noticePublished(String noticeId, String title, String company, Instant deadline, String categoryId) {
+    /** Returns how many students the notice email was targeted at, or null if user-service could not be reached. */
+    public Integer noticePublished(String noticeId, String title, String company, Instant deadline, String categoryId) {
         try {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("noticeId", noticeId);
@@ -33,15 +34,18 @@ public class UserServiceNotifier {
             body.put("deadline", deadline == null ? null : deadline.toString());
             body.put("categoryIds", List.of(categoryId));
 
-            client.post()
+            Map<?, ?> response = client.post()
                     .uri("/internal/notices/published")
                     .header("X-Internal-Key", internalKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(Map.class);
+            Object targeted = response == null ? null : response.get("targetedCount");
+            return targeted instanceof Number number ? number.intValue() : null;
         } catch (Exception e) {
             log.warn("Could not notify user-service for notice {}: {}", noticeId, e.getMessage());
+            return null;
         }
     }
 }

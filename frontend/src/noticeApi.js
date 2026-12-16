@@ -11,6 +11,9 @@ async function get(path) {
 
 export const getNotices = () => get('/api/notices')
 export const getNotice = (noticeId) => get(`/api/notices/${encodeURIComponent(noticeId)}`)
+// SRS 3.8: tell the server a student opened this notice (only the first view counts)
+export const recordNoticeView = (noticeId) =>
+    api(`/api/notices/${encodeURIComponent(noticeId)}/view`, { method: 'POST' })
 export const getCategories = () => get('/api/categories')
 
 function flyerForm(file) {

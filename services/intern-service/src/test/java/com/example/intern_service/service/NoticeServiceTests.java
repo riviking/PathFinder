@@ -8,12 +8,18 @@ import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
 import com.example.intern_service.repository.FlyerRepository;
 import com.example.intern_service.repository.JobCategoryRepository;
+import com.example.intern_service.model.NoticeView;
 import com.example.intern_service.repository.NoticeRepository;
+import com.example.intern_service.repository.NoticeViewRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -46,6 +52,12 @@ class NoticeServiceTests {
     @Mock
     private FlyerService flyerService;
 
+    @Mock
+    private NoticeViewRepository noticeViews;
+
+    @Mock
+    private MongoTemplate mongoTemplate;
+
     @InjectMocks
     private NoticeService noticeService;
 
@@ -56,7 +68,6 @@ class NoticeServiceTests {
         notice.setTitle("Developer Intern");
         when(categories.findByActiveTrueOrderByNameAsc()).thenReturn(List.of());
         when(notices.findByStatusOrderByPublishedAtDesc("PUBLISHED")).thenReturn(List.of(notice));
-        when(flyers.findByNoticeId("published-id")).thenReturn(Optional.empty());
 
         var result = noticeService.findPublished();
 
@@ -395,6 +406,55 @@ class NoticeServiceTests {
     private static NoticeRequest request(String title, String categoryId) {
         return new NoticeRequest(title, null, null, categoryId, null, null, null, null, null,
                 null, null, null, null, null, null);
+    }
+
+    @Test
+    void firstViewByStudentIsCountedOnce() {
+        Notice notice = new Notice();
+        notice.setId("n1");
+        when(notices.findByIdAndStatus("n1", "PUBLISHED")).thenReturn(Optional.of(notice));
+
+        noticeService.recordView("n1", "student-1");
+
+        verify(noticeViews).insert(any(NoticeView.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), any(Update.class), org.mockito.ArgumentMatchers.eq(Notice.class));
+    }
+
+    @Test
+    void secondViewByTheSameStudentIsNotCounted() {
+        Notice notice = new Notice();
+        notice.setId("n1");
+        when(notices.findByIdAndStatus("n1", "PUBLISHED")).thenReturn(Optional.of(notice));
+        when(noticeViews.insert(any(NoticeView.class))).thenThrow(new DuplicateKeyException("duplicate"));
+
+        noticeService.recordView("n1", "student-1");
+
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), org.mockito.ArgumentMatchers.eq(Notice.class));
+    }
+
+    @Test
+    void viewOfANoticeThatIsNotPublishedIsRefused() {
+        when(notices.findByIdAndStatus("n1", "PUBLISHED")).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> noticeService.recordView("n1", "student-1"));
+        verify(noticeViews, never()).insert(any(NoticeView.class));
+    }
+
+    @Test
+    void publishStoresTheTargetedCountReturnedByUserService() {
+        Notice notice = draftNotice("draft-id");
+        notice.setDeadline(Instant.now().plusSeconds(3600));
+        when(notices.findById("draft-id")).thenReturn(Optional.of(notice));
+        when(categories.findById("category-id")).thenReturn(Optional.of(activeCategory("category-id")));
+        when(flyers.findByNoticeId("draft-id")).thenReturn(Optional.of(validFlyer()));
+        when(flyerService.isAvailable(any(Flyer.class))).thenReturn(true);
+        when(notices.save(any(Notice.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userServiceNotifier.noticePublished(any(), any(), any(), any(), any())).thenReturn(7);
+
+        var result = noticeService.publish("draft-id", publishRequest(true, false));
+
+        assertEquals(7, result.targetedCount());
+        verify(notices, times(2)).save(any(Notice.class));
     }
 
     private static PublishNoticeRequest publishRequest(boolean confirmed, boolean confirmExpiredDeadline) {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { messageAdminAboutInternship } from '../chatApi'
-import { getNotice } from '../noticeApi'
+import { getNotice, recordNoticeView } from '../noticeApi'
 import { useAuth } from '../AuthContext'
 import Layout from '../Layout'
 
@@ -51,6 +51,7 @@ export default function InternshipDetails() {
         getNotice(noticeId)
             .then((item) => {
                 if (active) setNotice(item)
+                if (active && isStudent) recordNoticeView(noticeId).catch(() => {})
             })
             .catch((err) => {
                 if (active) setError(err.message)

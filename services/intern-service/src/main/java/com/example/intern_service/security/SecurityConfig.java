@@ -1,6 +1,7 @@
 package com.example.intern_service.security;
 
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -24,6 +25,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.POST, "/api/notices/*/view").hasRole("STUDENT")
                         .requestMatchers("/api/notices", "/api/notices/**", "/api/categories",
                                 "/api/flyers/**", "/actuator/health/**", "/error").permitAll()
                         .requestMatchers("/api/admin/notices/**").hasAnyRole("ADMIN", "STAFF")

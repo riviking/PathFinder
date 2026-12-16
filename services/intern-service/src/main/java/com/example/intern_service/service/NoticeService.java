@@ -12,8 +12,15 @@ import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
 import com.example.intern_service.repository.FlyerRepository;
 import com.example.intern_service.repository.JobCategoryRepository;
+import com.example.intern_service.model.NoticeView;
 import com.example.intern_service.repository.NoticeRepository;
+import com.example.intern_service.repository.NoticeViewRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -34,14 +41,20 @@ public class NoticeService {
     private final FlyerRepository flyers;
     private final FlyerService flyerService;
     private final UserServiceNotifier userServiceNotifier;
+    private final NoticeViewRepository noticeViews;
+    private final MongoTemplate mongoTemplate;
 
     public List<NoticeResponse> findPublished() {
         Map<String, String> categoryNames = categories.findByActiveTrueOrderByNameAsc().stream()
                 .collect(Collectors.toMap(JobCategory::getId, JobCategory::getName));
         Instant now = Instant.now();
-        return notices.findByStatusOrderByPublishedAtDesc(PUBLISHED).stream()
+        List<Notice> visible = notices.findByStatusOrderByPublishedAtDesc(PUBLISHED).stream()
                 .filter(notice -> notice.getDeadline() == null || !notice.getDeadline().isBefore(now))
-                .map(notice -> toResponse(notice, categoryNames))
+                .toList();
+        Map<String, Flyer> flyerByNotice = flyersFor(visible);
+        return visible.stream()
+                .map(notice -> toResponse(notice, categoryNames.get(notice.getCategoryId()),
+                        flyerByNotice.get(notice.getId())))
                 .toList();
     }
 
@@ -53,6 +66,19 @@ public class NoticeService {
                 .map(JobCategory::getName)
                 .orElse(null);
         return toResponse(notice, categoryName);
+    }
+
+    /** SRS 3.8: count the first view of a published notice by a student; later views do nothing. */
+    public void recordView(String noticeId, String studentId) {
+        notices.findByIdAndStatus(noticeId, PUBLISHED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Internship not found."));
+        try {
+            noticeViews.insert(new NoticeView(noticeId + ":" + studentId, noticeId, studentId, Instant.now()));
+        } catch (DuplicateKeyException alreadyCounted) {
+            return;
+        }
+        mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(noticeId)),
+                new Update().inc("viewedCount", 1), Notice.class);
     }
 
     public List<CategoryResponse> findCategories() {
@@ -74,8 +100,10 @@ public class NoticeService {
     }
 
     public List<AdminNoticeResponse> findAllForAdmin() {
-        return notices.findAllByOrderByCreatedAtDesc().stream()
-                .map(this::toAdminResponse)
+        List<Notice> all = notices.findAllByOrderByCreatedAtDesc();
+        Map<String, Flyer> flyerByNotice = flyersFor(all);
+        return all.stream()
+                .map(notice -> toAdminResponse(notice, flyerByNotice.containsKey(notice.getId())))
                 .toList();
     }
 
@@ -142,8 +170,12 @@ public class NoticeService {
         notice.setPublishedAt(now);
         notice.setUpdatedAt(now);
         Notice saved = notices.save(notice);
-        userServiceNotifier.noticePublished(saved.getId(), saved.getTitle(), saved.getCompany(),
+        Integer targeted = userServiceNotifier.noticePublished(saved.getId(), saved.getTitle(), saved.getCompany(),
                 saved.getDeadline(), saved.getCategoryId());
+        if (targeted != null && targeted != saved.getTargetedCount()) {
+            saved.setTargetedCount(targeted);          // SRS 3.8: how many students the email was sent to
+            saved = notices.save(saved);
+        }
         return toAdminResponse(saved);
 
     }
@@ -206,6 +238,20 @@ public class NoticeService {
         boolean flyerAvailable = flyers.findByNoticeId(notice.getId())
                 .filter(flyerService::isAvailable)
                 .isPresent();
+        return toAdminResponse(notice, flyerAvailable);
+    }
+
+    /** One query for all flyers of the given notices (avoids one Atlas round trip per notice). */
+    private Map<String, Flyer> flyersFor(List<Notice> list) {
+        if (list.isEmpty()) {
+            return Map.of();
+        }
+        return flyers.findByNoticeIdIn(list.stream().map(Notice::getId).toList()).stream()
+                .filter(flyerService::hasValidMetadata)
+                .collect(Collectors.toMap(Flyer::getNoticeId, f -> f, (a, b) -> a));
+    }
+
+    private AdminNoticeResponse toAdminResponse(Notice notice, boolean flyerAvailable) {
         return new AdminNoticeResponse(
                 notice.getId(), notice.getTitle(), notice.getCompany(), notice.getStatus(),
                 notice.getDeadline(), notice.getDescription(), notice.getCategoryId(),
@@ -217,14 +263,14 @@ public class NoticeService {
                 notice.getCreatedBy(), notice.getTargetedCount(), notice.getViewedCount(), flyerAvailable);
     }
 
-    private NoticeResponse toResponse(Notice notice, Map<String, String> categoryNames) {
-        return toResponse(notice, categoryNames.get(notice.getCategoryId()));
-    }
-
     private NoticeResponse toResponse(Notice notice, String categoryName) {
         Flyer flyer = flyers.findByNoticeId(notice.getId())
                 .filter(flyerService::isAvailable)
                 .orElse(null);
+        return toResponse(notice, categoryName, flyer);
+    }
+
+    private NoticeResponse toResponse(Notice notice, String categoryName, Flyer flyer) {
         String imageUrl = flyer == null ? null : "/api/flyers/" + notice.getId() + "/image";
         String downloadUrl = flyer == null ? null : "/api/flyers/" + notice.getId() + "/download";
         return new NoticeResponse(
