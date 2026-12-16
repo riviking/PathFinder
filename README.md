@@ -7,8 +7,8 @@ University of Kelaniya, Career Guidance Unit (CGU). Group 31.
 | Part | Folder | Port | Database | Owner |
 |---|---|---|---|---|
 | user-service (accounts, JWT, profiles, saved posts, emails) | `services/user-service` | 8081 | MongoDB `user_db` | Rivindu |
-| intern-service (internship notices, categories, flyers) | `services/intern-service` | 8080 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | Hijaz |
-| chat-service (private student/staff/admin conversations) | `services/chat-service` | 8082 | MongoDB `chat_db` (via `CHAT_MONGODB_URI`) | all |
+| intern-service (internship notices, categories, flyers) | `services/intern-service` | 8082 | MongoDB `intern_db` (Atlas via `MONGODB_URI`) | Hijaz |
+| chat-service (private student/staff/admin conversations) | `services/chat-service` | 8083 | MongoDB `chat_db` (via `CHAT_MONGODB_URI`) | all |
 | frontend (React + Vite) | `frontend` | 5173 | none | all |
 
 Test emails are caught by MailHog: http://localhost:8025 (no real email is sent in development).
@@ -56,7 +56,7 @@ You need: Docker Desktop, Node.js 20+, Java 21 and an IDE (IntelliJ).
    cd services\chat-service
    mvn spring-boot:run
    ```
-   The chat service runs on `http://localhost:8082`. Details are in
+   The chat service runs on `http://localhost:8083`. Details are in
    [`services/chat-service/README.md`](services/chat-service/README.md).
 
 If you change user-service code, rebuild its container: `docker compose up -d --build user-service` (or stop the container and run it from the IDE; both cannot use port 8081 at the same time).

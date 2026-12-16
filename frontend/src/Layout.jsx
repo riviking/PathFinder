@@ -20,7 +20,7 @@ export default function Layout({ title, subtitle, back, children }) {
 
     function signOut() {
         logout()
-        navigate('/')
+        navigate('/', { replace: true })
     }
 
     return (

@@ -1,5 +1,5 @@
 server:
-  port: 8082
+  port: 8083
 spring:
   config:
     import: optional:file:./.env[.properties],optional:file:./services/chat-service/.env[.properties]

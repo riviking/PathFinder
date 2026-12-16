@@ -23,7 +23,7 @@ function RequireLogin({ children, roles }) {
 export default function App() {
     return (
         <AuthProvider>
-            <BrowserRouter>
+            <BrowserRouter useTransitions={false}>
                 <Routes>
                     <Route path="/login" element={<Login />} />
                     <Route path="/admin/login" element={<Login admin />} />

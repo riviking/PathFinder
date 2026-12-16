@@ -33,7 +33,7 @@ export default function Profile() {
             </section>
 
             <section className="card">
-                <h2>Internship email preferences</h2>
+                <h2>prefered Internship </h2>
                 <div className="kv">
                     <span className="label">Selected job categories ({names.length})</span>
                     <span className="value">{names.length ? names.join('; ') : 'None selected'}</span>

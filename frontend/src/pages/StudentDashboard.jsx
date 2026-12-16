@@ -44,18 +44,29 @@ export default function StudentDashboard() {
 
     useEffect(() => {
         let active = true
-        Promise.all([getNotices(), getCategories()])
-            .then(([noticeList, categoryList]) => {
+
+        // Load categories first (smaller dataset, show sooner)
+        getCategories()
+            .then((categoryList) => {
                 if (!active) return
-                setNotices(noticeList)
                 setCategories(categoryList)
+            })
+            .catch((err) => {
+                if (active) setError(err.message)
+            });
+
+        // Load notices in parallel
+        getNotices()
+            .then((noticeList) => {
+                if (!active) return
+                setNotices(noticeList.sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)))
             })
             .catch((err) => {
                 if (active) setError(err.message)
             })
             .finally(() => {
                 if (active) setLoading(false)
-            })
+            });
 
         return () => { active = false }
     }, [])

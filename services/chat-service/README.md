@@ -22,12 +22,12 @@ cd services\chat-service
 mvn spring-boot:run
 ```
 
-The service listens on `http://localhost:8082`.
+The service listens on `http://localhost:8083`.
 
 The frontend development server proxies:
 
-- `/api/chat` to `http://localhost:8082`
-- `/ws` to `ws://localhost:8082`
+- `/api/chat` to `http://localhost:8083`
+- `/ws` to `ws://localhost:8083`
 - `/api/directory` to `http://localhost:8081`
 
 ## REST API
@@ -62,7 +62,7 @@ Subscribe to `/user/queue/messages`. Send messages to `/app/chat.send` using:
 
 ## Troubleshooting
 
-- `Unable to load your conversations`: confirm chat-service is running on port `8082` and restart Vite after changing `vite.config.js`.
+- `Unable to load your conversations`: confirm chat-service is running on port `8083` and restart Vite after changing `vite.config.js`.
 - `401 Unauthorized`: verify that `JWT_SECRET` exactly matches `user-service`.
 - MongoDB connection failures: verify `CHAT_MONGODB_URI`, Atlas Network Access, and database credentials.
 - The frontend chat page requires both `chat-service` and `user-service` to be running.
