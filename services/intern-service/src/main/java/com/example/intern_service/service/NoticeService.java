@@ -5,6 +5,8 @@ import com.example.intern_service.dto.FlyerResponse;
 import com.example.intern_service.dto.NoticeResponse;
 import com.example.intern_service.dto.AdminNoticeResponse;
 import com.example.intern_service.dto.NoticeRequest;
+import com.example.intern_service.dto.PublishNoticeRequest;
+import com.example.intern_service.exception.ExpiredDeadlineConfirmationRequiredException;
 import com.example.intern_service.model.Flyer;
 import com.example.intern_service.model.JobCategory;
 import com.example.intern_service.model.Notice;
@@ -14,6 +16,7 @@ import com.example.intern_service.repository.NoticeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -29,11 +32,15 @@ public class NoticeService {
     private final NoticeRepository notices;
     private final JobCategoryRepository categories;
     private final FlyerRepository flyers;
+    private final FlyerService flyerService;
+    private final UserServiceNotifier userServiceNotifier;
 
     public List<NoticeResponse> findPublished() {
         Map<String, String> categoryNames = categories.findByActiveTrueOrderByNameAsc().stream()
                 .collect(Collectors.toMap(JobCategory::getId, JobCategory::getName));
+        Instant now = Instant.now();
         return notices.findByStatusOrderByPublishedAtDesc(PUBLISHED).stream()
+                .filter(notice -> notice.getDeadline() == null || !notice.getDeadline().isBefore(now))
                 .map(notice -> toResponse(notice, categoryNames))
                 .toList();
     }
@@ -58,8 +65,12 @@ public class NoticeService {
         findPublished(noticeId);
         Flyer flyer = flyers.findByNoticeId(noticeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Flyer not found."));
+        if (!flyerService.isAvailable(flyer)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Flyer file is not available.");
+        }
         return new FlyerResponse(noticeId, flyer.getContentType(), flyer.getSize(),
-                "/api/flyers/" + noticeId + "/image");
+                "/api/flyers/" + noticeId + "/image",
+                "/api/flyers/" + noticeId + "/download");
     }
 
     public List<AdminNoticeResponse> findAllForAdmin() {
@@ -69,6 +80,7 @@ public class NoticeService {
     }
 
     public AdminNoticeResponse create(NoticeRequest request, String creator) {
+        validateDraftFields(request.title(), request.categoryId());
         Notice notice = new Notice();
         applyRequest(notice, request);
         Instant now = Instant.now();
@@ -86,21 +98,54 @@ public class NoticeService {
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be edited.");
         }
+        validateDraftFields(request.title(), request.categoryId());
         applyRequest(notice, request);
         notice.setUpdatedAt(Instant.now());
         return toAdminResponse(notices.save(notice));
     }
 
-    public AdminNoticeResponse publish(String noticeId) {
+    public AdminNoticeResponse publish(String noticeId, PublishNoticeRequest confirmation) {
         Notice notice = findAny(noticeId);
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be published.");
         }
+        validateDraftFields(notice.getTitle(), notice.getCategoryId());
+        if (notice.getDeadline() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "An application deadline is required before publication. Edit the draft to assign one.");
+        }
+        Flyer flyer = flyers.findByNoticeId(noticeId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Upload a valid original flyer before publication."));
+        if (!flyerService.isAvailable(flyer)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "The original flyer is missing or invalid. Upload it again before publication.");
+        }
+        if (confirmation == null || !Boolean.TRUE.equals(confirmation.confirmed())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Confirm that this draft is ready for publication.");
+        }
+        if (confirmation.confirmExpiredDeadline() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Specify whether expired-deadline publication is confirmed.");
+        }
         Instant now = Instant.now();
+        boolean deadlineExpired = notice.getDeadline().isBefore(now);
+        if (deadlineExpired && !confirmation.confirmExpiredDeadline()) {
+            throw new ExpiredDeadlineConfirmationRequiredException(notice.getDeadline());
+        }
+        if (!deadlineExpired && confirmation.confirmExpiredDeadline()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Expired-deadline confirmation is only valid for an expired deadline.");
+        }
         notice.setStatus("PUBLISHED");
         notice.setPublishedAt(now);
         notice.setUpdatedAt(now);
-        return toAdminResponse(notices.save(notice));
+        Notice saved = notices.save(notice);
+        userServiceNotifier.noticePublished(saved.getId(), saved.getTitle(), saved.getCompany(),
+                saved.getDeadline(), saved.getCategoryId());
+        return toAdminResponse(saved);
+
     }
 
     public AdminNoticeResponse close(String noticeId) {
@@ -117,6 +162,9 @@ public class NoticeService {
         Notice notice = findAny(noticeId);
         if (!"DRAFT".equals(notice.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only draft notices can be deleted.");
+        }
+        if (flyers.findByNoticeId(noticeId).isPresent()) {
+            flyerService.deleteDraftFlyer(noticeId);
         }
         notices.delete(notice);
     }
@@ -144,7 +192,20 @@ public class NoticeService {
         notice.setEligibleFaculties(request.eligibleFaculties());
     }
 
+    private void validateDraftFields(String title, String categoryId) {
+        if (!StringUtils.hasText(title)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title is required.");
+        }
+        if (!StringUtils.hasText(categoryId)
+                || categories.findById(categoryId).filter(JobCategory::isActive).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select an active job category.");
+        }
+    }
+
     private AdminNoticeResponse toAdminResponse(Notice notice) {
+        boolean flyerAvailable = flyers.findByNoticeId(notice.getId())
+                .filter(flyerService::isAvailable)
+                .isPresent();
         return new AdminNoticeResponse(
                 notice.getId(), notice.getTitle(), notice.getCompany(), notice.getStatus(),
                 notice.getDeadline(), notice.getDescription(), notice.getCategoryId(),
@@ -153,7 +214,7 @@ public class NoticeService {
                 notice.getApplicationLink(), notice.getApplicationEmail(),
                 notice.getApplicationInstructions(), notice.getEligibleYears(),
                 notice.getEligibleFaculties(), notice.getCreatedAt(), notice.getUpdatedAt(),
-                notice.getCreatedBy(), notice.getTargetedCount(), notice.getViewedCount());
+                notice.getCreatedBy(), notice.getTargetedCount(), notice.getViewedCount(), flyerAvailable);
     }
 
     private NoticeResponse toResponse(Notice notice, Map<String, String> categoryNames) {
@@ -161,15 +222,18 @@ public class NoticeService {
     }
 
     private NoticeResponse toResponse(Notice notice, String categoryName) {
-        String imageUrl = flyers.findByNoticeId(notice.getId())
-                .map(flyer -> "/api/flyers/" + notice.getId() + "/image")
+        Flyer flyer = flyers.findByNoticeId(notice.getId())
+                .filter(flyerService::isAvailable)
                 .orElse(null);
+        String imageUrl = flyer == null ? null : "/api/flyers/" + notice.getId() + "/image";
+        String downloadUrl = flyer == null ? null : "/api/flyers/" + notice.getId() + "/download";
         return new NoticeResponse(
                 notice.getId(), notice.getTitle(), notice.getCompany(), notice.getDescription(),
                 notice.getCategoryId(), categoryName, notice.getWorkMode(), notice.getLocation(),
                 notice.getDuration(), notice.getCompensation(), notice.getCompensationDetail(),
                 notice.getDeadline(), notice.getApplicationLink(), notice.getApplicationEmail(),
                 notice.getApplicationInstructions(), notice.getEligibleYears(),
-                notice.getEligibleFaculties(), notice.getPublishedAt(), imageUrl);
+                notice.getEligibleFaculties(), notice.getPublishedAt(), imageUrl,
+                flyer == null ? null : flyer.getContentType(), downloadUrl);
     }
 }

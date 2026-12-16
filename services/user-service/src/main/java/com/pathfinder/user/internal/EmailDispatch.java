@@ -16,6 +16,8 @@ public class EmailDispatch {
     private ObjectId id;
     private String noticeId;
     private String title;
+    private String company;
+    private Instant deadline;
     private int targetedCount;
     private int sentCount;
     private int failedCount;
