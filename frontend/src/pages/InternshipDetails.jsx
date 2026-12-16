@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { messageAdminAboutInternship } from '../chatApi'
 import { getNotice } from '../noticeApi'
 import { useAuth } from '../AuthContext'
 import Layout from '../Layout'
@@ -37,6 +38,8 @@ export default function InternshipDetails() {
     const [saveError, setSaveError] = useState('')
     const [flyerOpen, setFlyerOpen] = useState(false)
     const [flyerError, setFlyerError] = useState(false)
+    const [messaging, setMessaging] = useState(false)
+    const [messageStatus, setMessageStatus] = useState('')
     const applicationUrl = getApplicationUrl(notice?.applicationLink)
     const flyerIsImage = !notice?.flyerContentType || notice.flyerContentType.startsWith('image/')
     const flyerIsPdf = notice?.flyerContentType === 'application/pdf'
@@ -106,6 +109,20 @@ export default function InternshipDetails() {
         }
     }
 
+    async function messageAdmin() {
+        if (!notice) return
+        setMessaging(true)
+        setMessageStatus('')
+        try {
+            await messageAdminAboutInternship(notice)
+            setMessageStatus('Message sent to CGU Admin with a copy of this internship.')
+        } catch (err) {
+            setMessageStatus(err.message)
+        } finally {
+            setMessaging(false)
+        }
+    }
+
     return (
         <Layout
             title={notice?.title || 'Internship details'}
@@ -135,6 +152,10 @@ export default function InternshipDetails() {
                                     <button className="btn" onClick={toggleSaved} disabled={saving}>
                                         {saving ? 'Saving...' : saved ? 'Remove from My Internships' : 'Add to My Internships'}
                                     </button>
+                                    <button className="icon-btn prominent" onClick={messageAdmin} disabled={messaging} title="Message CGU Admin about this internship">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.45 8.8 8.8 0 0 1-3.15-.58L4 20l1.63-3.7A7.32 7.32 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /></svg>
+                                        {messaging ? 'Sending...' : 'Message CGU Admin'}
+                                    </button>
                                     <a className="btn secondary" href="/profile#my-internships">My deadlines and reminders</a>
                                 </>
                             ) : (
@@ -143,6 +164,7 @@ export default function InternshipDetails() {
                         </div>
                         {saveError && <p className="msg error">{saveError}</p>}
                         {message && <p className="msg ok">{message}</p>}
+                        {messageStatus && <p className="msg ok">{messageStatus}</p>}
                     </section>
 
                     <section className="card detail-grid">

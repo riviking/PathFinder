@@ -1,0 +1,12 @@
+server:
+  port: 8082
+spring:
+  config:
+    import: optional:file:./.env[.properties],optional:file:./services/chat-service/.env[.properties]
+  application:
+    name: chat-service
+  mongodb:
+    uri: ${CHAT_MONGODB_URI}
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-please-change-dev-only-secret}
