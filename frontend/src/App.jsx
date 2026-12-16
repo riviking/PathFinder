@@ -9,6 +9,7 @@ import StaffAccounts from './pages/StaffAccounts'
 import InternshipDetails from './pages/InternshipDetails'
 import DeadlineCalendar from './pages/DeadlineCalendar'
 import AdminNotices from './pages/AdminNotices'
+import Chat from './pages/Chat'
 
 // login වී නැත්නම් /login වෙත; role නොගැළපෙනවා නම් Home වෙත
 function RequireLogin({ children, roles }) {
@@ -35,6 +36,7 @@ export default function App() {
                     <Route path="/saved" element={<Navigate to="/profile" replace />} />
                     <Route path="/admin/staff" element={<RequireLogin roles={['ADMIN']}><StaffAccounts /></RequireLogin>} />
                     <Route path="/admin/notices" element={<RequireLogin roles={['ADMIN', 'STAFF']}><AdminNotices /></RequireLogin>} />
+                    <Route path="/chat" element={<RequireLogin roles={['STUDENT', 'STAFF', 'ADMIN']}><Chat /></RequireLogin>} />
                 </Routes>
             </BrowserRouter>
         </AuthProvider>

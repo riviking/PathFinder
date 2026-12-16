@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import { getCategories, getNotices } from '../noticeApi'
+import { messageAdminAboutInternship } from '../chatApi'
 
 function formatDeadline(value) {
     if (!value) return 'No deadline provided'
@@ -38,6 +39,8 @@ export default function StudentDashboard() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [deadlineError, setDeadlineError] = useState('')
+    const [messagingId, setMessagingId] = useState('')
+    const [messageStatus, setMessageStatus] = useState('')
 
     useEffect(() => {
         let active = true
@@ -111,6 +114,19 @@ export default function StudentDashboard() {
     function resetFilters() {
         setQuery('')
         setFilters({ categoryId: '', year: '', faculty: '', workMode: '', location: '', compensation: '' })
+    }
+
+    async function messageAdmin(notice) {
+        setMessagingId(notice.id)
+        setMessageStatus('')
+        try {
+            await messageAdminAboutInternship(notice)
+            setMessageStatus(`Message prepared for CGU Admin about “${notice.title}”.`)
+        } catch (err) {
+            setMessageStatus(err.message)
+        } finally {
+            setMessagingId('')
+        }
     }
 
     return (
@@ -198,6 +214,7 @@ export default function StudentDashboard() {
                     </div>
                 </div>
                 {error && <p className="msg error">{error}</p>}
+                {messageStatus && <p className="msg ok">{messageStatus}</p>}
                 {loading && <p>Loading internships...</p>}
                 {!loading && !error && filteredNotices.length === 0 && (
                     <p className="hint">{notices.length ? 'No internships match these filters.' : 'No published internships are available right now.'}</p>
@@ -217,7 +234,13 @@ export default function StudentDashboard() {
                                 <p className="hint">{categoryNames[notice.categoryId] || 'Category not listed'} · {notice.workMode || 'Work mode not listed'}</p>
                                 <div className="notice-card-footer">
                                     <span><strong>Apply by:</strong> {formatDeadline(notice.deadline)}</span>
-                                    <Link className="btn small" to={`/internships/${encodeURIComponent(notice.id)}`}>View details</Link>
+                                    <div className="btn-row">
+                                        <Link className="btn small" to={`/internships/${encodeURIComponent(notice.id)}`}>View details</Link>
+                                        {isStudent && <button className="icon-btn" type="button" onClick={() => messageAdmin(notice)} disabled={messagingId === notice.id} title="Message CGU Admin about this internship" aria-label={`Message CGU Admin about ${notice.title}`}>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.45 8.8 8.8 0 0 1-3.15-.58L4 20l1.63-3.7A7.32 7.32 0 0 1 4 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z" /></svg>
+                                            <span>{messagingId === notice.id ? 'Sending' : 'Message admin'}</span>
+                                        </button>}
+                                    </div>
                                 </div>
                             </article>
                         ))}
