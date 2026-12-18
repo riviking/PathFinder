@@ -5,7 +5,7 @@ import { useAuth } from './AuthContext'
 import { api } from './api'
 import './pages.css'
 
-// හැම login වූ පිටුවකම header + මාතෘකාව
+
 export default function Layout({ title, subtitle, back, children }) {
     const { user, logout } = useAuth()
     const navigate = useNavigate()
