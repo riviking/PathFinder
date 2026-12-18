@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import { getCategories, getNotices } from '../noticeApi'
@@ -22,11 +22,15 @@ function compareDeadlines(a, b) {
 
 export default function StudentDashboard() {
     const { user } = useAuth()
+    const navigate = useNavigate()
     const isStudent = user?.role === 'STUDENT'
     const [notices, setNotices] = useState([])
     const [categories, setCategories] = useState([])
     const [saved, setSaved] = useState([])
     const [query, setQuery] = useState('')
+    const [searchOpen, setSearchOpen] = useState(false)
+    const [activeSuggestion, setActiveSuggestion] = useState(-1)
+    const suggestionListRef = useRef(null)
     const [filters, setFilters] = useState({
         categoryId: '',
         year: '',
@@ -118,12 +122,69 @@ export default function StudentDashboard() {
         })
     }, [notices, query, filters, sortBy])
 
+    const suggestions = useMemo(() => {
+        const normalizedQuery = query.trim().toLowerCase()
+        if (!normalizedQuery) return []
+        const scored = []
+        for (const notice of notices) {
+            const title = (notice.title || '').toLowerCase()
+            const company = (notice.company || '').toLowerCase()
+            const location = (notice.location || '').toLowerCase()
+            let score = 0
+            if (title.startsWith(normalizedQuery)) score = 4
+            else if (title.includes(normalizedQuery)) score = 3
+            else if (company.startsWith(normalizedQuery)) score = 2
+            else if (company.includes(normalizedQuery) || location.includes(normalizedQuery)) score = 1
+            if (score) scored.push({ notice, score })
+        }
+        return scored
+            .sort((a, b) => b.score - a.score || compareDeadlines(a.notice, b.notice))
+            .slice(0, 6)
+            .map(({ notice }) => notice)
+    }, [notices, query])
+
+    const showSuggestions = searchOpen && query.trim().length > 0 && suggestions.length > 0
+
+    useEffect(() => {
+        if (!showSuggestions || activeSuggestion < 0) return
+        suggestionListRef.current
+            ?.querySelector(`[data-suggestion-index="${activeSuggestion}"]`)
+            ?.scrollIntoView({ block: 'nearest' })
+    }, [activeSuggestion, showSuggestions])
+
+    function openSuggestion(notice) {
+        setSearchOpen(false)
+        setActiveSuggestion(-1)
+        navigate(`/internships/${encodeURIComponent(notice.id)}`)
+    }
+
+    function handleSearchKeyDown(event) {
+        if (event.key === 'Escape') {
+            setSearchOpen(false)
+            setActiveSuggestion(-1)
+            return
+        }
+        if (!showSuggestions) return
+        if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setActiveSuggestion((index) => (index + 1) % suggestions.length)
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            setActiveSuggestion((index) => (index <= 0 ? suggestions.length - 1 : index - 1))
+        } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+            event.preventDefault()
+            openSuggestion(suggestions[Math.min(activeSuggestion, suggestions.length - 1)])
+        }
+    }
+
     function updateFilter(event) {
         setFilters((current) => ({ ...current, [event.target.name]: event.target.value }))
     }
 
     function resetFilters() {
         setQuery('')
+        setSearchOpen(false)
+        setActiveSuggestion(-1)
         setFilters({ categoryId: '', year: '', faculty: '', workMode: '', location: '', compensation: '' })
     }
 
@@ -180,14 +241,71 @@ export default function StudentDashboard() {
                 </div>
                 <div className="notice-browser-tools">
                     <div className="filter-row">
-                        <label className="sr-only" htmlFor="notice-search">Search internships</label>
-                        <input
-                            id="notice-search"
-                            type="search"
-                            placeholder="Search title, company or location"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                        />
+                        <div
+                            className="search-suggest"
+                            onFocus={() => setSearchOpen(true)}
+                            onBlur={(event) => {
+                                if (event.currentTarget.contains(event.relatedTarget)) return
+                                setSearchOpen(false)
+                                setActiveSuggestion(-1)
+                            }}
+                        >
+                            <label className="sr-only" htmlFor="notice-search">Search internships</label>
+                            <input
+                                id="notice-search"
+                                type="search"
+                                placeholder="Search title, company or location"
+                                value={query}
+                                autoComplete="off"
+                                role="combobox"
+                                aria-expanded={showSuggestions}
+                                aria-controls="notice-search-suggestions"
+                                aria-autocomplete="list"
+                                aria-activedescendant={showSuggestions && activeSuggestion >= 0
+                                    ? `notice-search-option-${activeSuggestion}`
+                                    : undefined}
+                                onChange={(event) => {
+                                    setQuery(event.target.value)
+                                    setSearchOpen(true)
+                                    setActiveSuggestion(-1)
+                                }}
+                                onKeyDown={handleSearchKeyDown}
+                            />
+                            {showSuggestions && (
+                                <div
+                                    className="search-suggest-list"
+                                    id="notice-search-suggestions"
+                                    role="listbox"
+                                    aria-label="Matching internships"
+                                    ref={suggestionListRef}
+                                >
+                                    <p className="search-suggest-caption">Matching internships</p>
+                                    {suggestions.map((notice, index) => (
+                                        <button
+                                            key={notice.id}
+                                            id={`notice-search-option-${index}`}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={index === activeSuggestion}
+                                            data-suggestion-index={index}
+                                            className={`search-suggest-item${index === activeSuggestion ? ' active' : ''}`}
+                                            onMouseDown={(event) => event.preventDefault()}
+                                            onMouseEnter={() => setActiveSuggestion(index)}
+                                            onClick={() => openSuggestion(notice)}
+                                        >
+                                            <span className="search-suggest-main">
+                                                <strong>{notice.title}</strong>
+                                                <span>{notice.company || 'Company not listed'}</span>
+                                            </span>
+                                            <span className="search-suggest-meta">
+                                                {notice.location || 'Location not listed'}
+                                                <span>Apply by {formatDeadline(notice.deadline)}</span>
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                     <div className="notice-filter-grid">
                         <label><span>Job category</span><select name="categoryId" value={filters.categoryId} onChange={updateFilter}>
