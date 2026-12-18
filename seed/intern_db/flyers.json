@@ -6,8 +6,7 @@
   {"_id":"84be0efa-4d16-5a95-8c99-5c4c827ef414","noticeId":"84be0efa-4d16-5a95-8c99-5c4c827ef414","fileName":"flyer-05.png","contentType":"image/png","size":95227,"description":"Flyer for AI/ML Intern at NeuralTech (dummy data)","uploadedBy":"a10000000000000000000002","uploadedAt":{"$date":"2026-10-05T11:00:00Z"}},
   {"_id":"2dfe31b3-e9f8-507c-8d69-6a0f4091c387","noticeId":"2dfe31b3-e9f8-507c-8d69-6a0f4091c387","fileName":"flyer-06.png","contentType":"image/png","size":112384,"description":"Flyer for Data Analyst Intern at DataVision (dummy data)","uploadedBy":"a10000000000000000000001","uploadedAt":{"$date":"2026-10-04T11:00:00Z"}},
   {"_id":"b7ff46e4-9932-5270-a10d-2e1990b1229f","noticeId":"b7ff46e4-9932-5270-a10d-2e1990b1229f","fileName":"flyer-07.png","contentType":"image/png","size":102426,"description":"Flyer for Embedded Systems Intern at ElectroTech (dummy data)","uploadedBy":"a10000000000000000000002","uploadedAt":{"$date":"2026-10-03T11:00:00Z"}},
-  {"_id":"6515715c-41e2-5cb7-8b0c-cc21bd24b4a8","noticeId":"6515715c-41e2-5cb7-8b0c-cc21bd24b4a8","fileName":"flyer-08.png","contentType":"image/png","size":99463,"description":"Flyer for IoT Engineering Intern at SmartWave (dummy data)","uploadedBy":"a10000000000000000000003","uploadedAt":{"$date":"2026-10-02T11:00:00Z"}},
-  {"_id":"1b179da6-f0bc-5e2c-b603-fb1e7d8e6018","noticeId":"1b179da6-f0bc-5e2c-b603-fb1e7d8e6018","fileName":"flyer-09.png","contentType":"image/png","size":106022,"description":"Flyer for Network Engineering Intern at NetSolutions (dummy data)","uploadedBy":"a10000000000000000000002","uploadedAt":{"$date":"2026-10-01T11:00:00Z"}},
+  
  
 
 ]
