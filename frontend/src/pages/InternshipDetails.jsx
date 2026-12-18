@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { messageAdminAboutInternship } from '../chatApi'
 import { getNotice, recordNoticeView } from '../noticeApi'
@@ -27,6 +27,7 @@ function getApplicationUrl(value) {
 
 export default function InternshipDetails() {
     const { noticeId } = useParams()
+    const navigate = useNavigate()
     const { user } = useAuth()
     const isStudent = user?.role === 'STUDENT'
     const [notice, setNotice] = useState(null)
@@ -115,8 +116,10 @@ export default function InternshipDetails() {
         setMessaging(true)
         setMessageStatus('')
         try {
-            await messageAdminAboutInternship(notice)
-            setMessageStatus('Message sent to CGU Admin with a copy of this internship.')
+            const conversation = await messageAdminAboutInternship(notice)
+            navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`, {
+                state: { conversation },
+            })
         } catch (err) {
             setMessageStatus(err.message)
         } finally {
