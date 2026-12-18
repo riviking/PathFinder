@@ -192,8 +192,8 @@ export default function StudentDashboard() {
         setMessagingId(notice.id)
         setMessageStatus('')
         try {
-            await messageAdminAboutInternship(notice)
-            setMessageStatus(`Message prepared for CGU Admin about “${notice.title}”.`)
+            const conversation = await messageAdminAboutInternship(notice)
+            navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`)
         } catch (err) {
             setMessageStatus(err.message)
         } finally {

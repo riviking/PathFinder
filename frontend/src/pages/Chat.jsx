@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { api } from '../api'
 import Layout from '../Layout'
@@ -32,12 +33,28 @@ function MessageContent({ content }) {
 
 export default function Chat() {
     const { user } = useAuth()
+    const [searchParams] = useSearchParams()
+    const requestedConversationId = searchParams.get('conversation')
     const [conversations, setConversations] = useState([]); const [selected, setSelected] = useState(null)
     const [messages, setMessages] = useState([]); const [content, setContent] = useState(''); const [people, setPeople] = useState([])
     const [showNew, setShowNew] = useState(false); const [search, setSearch] = useState(''); const [connection, setConnection] = useState('Connecting')
     const [sending, setSending] = useState(false); const [error, setError] = useState(''); const bottomRef = useRef(null)
 
-    useEffect(() => { Promise.all([api('/api/chat/conversations'), api('/api/directory/users')]).then(([items, directory]) => { setConversations(items); setPeople(directory) }).catch(() => setError('Unable to load your conversations.')) }, [])
+    useEffect(() => {
+        let active = true
+        Promise.all([api('/api/chat/conversations'), api('/api/directory/users')])
+            .then(([items, directory]) => {
+                if (!active) return
+                setConversations(items)
+                setPeople(directory)
+                if (requestedConversationId) {
+                    const target = items.find(item => item.id === requestedConversationId)
+                    if (target) setSelected(target)
+                }
+            })
+            .catch(() => { if (active) setError('Unable to load your conversations.') })
+        return () => { active = false }
+    }, [requestedConversationId])
     const peopleById = useMemo(() => Object.fromEntries(people.map(p => [p.id, p])), [people])
     const otherId = c => c.participantIds.find(id => id !== user.id)
     const personLabel = c => peopleById[otherId(c)] || { name: 'User', role: '', email: otherId(c) }
