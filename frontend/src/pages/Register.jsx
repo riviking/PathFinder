@@ -1,3 +1,4 @@
+import AuthArt from '../AuthArt'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -32,7 +33,8 @@ export default function Register() {
 
     return (
         <div className="auth-page">
-            <div className="brand">PathFinder CGU Internship Platform</div>
+            <AuthArt />
+            <div className="auth-main">
             <form className="auth-card" onSubmit={submit}>
                 <div>
                     <h1>Student Registration</h1>
@@ -56,6 +58,7 @@ export default function Register() {
                 </button>
                 <p className="link-row">Already have an account? <Link to="/login">Log In</Link></p>
             </form>
+            </div>
         </div>
     )
 }
