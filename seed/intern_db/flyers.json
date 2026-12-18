@@ -8,7 +8,6 @@
   {"_id":"b7ff46e4-9932-5270-a10d-2e1990b1229f","noticeId":"b7ff46e4-9932-5270-a10d-2e1990b1229f","fileName":"flyer-07.png","contentType":"image/png","size":102426,"description":"Flyer for Embedded Systems Intern at ElectroTech (dummy data)","uploadedBy":"a10000000000000000000002","uploadedAt":{"$date":"2026-10-03T11:00:00Z"}},
   {"_id":"6515715c-41e2-5cb7-8b0c-cc21bd24b4a8","noticeId":"6515715c-41e2-5cb7-8b0c-cc21bd24b4a8","fileName":"flyer-08.png","contentType":"image/png","size":99463,"description":"Flyer for IoT Engineering Intern at SmartWave (dummy data)","uploadedBy":"a10000000000000000000003","uploadedAt":{"$date":"2026-10-02T11:00:00Z"}},
   {"_id":"1b179da6-f0bc-5e2c-b603-fb1e7d8e6018","noticeId":"1b179da6-f0bc-5e2c-b603-fb1e7d8e6018","fileName":"flyer-09.png","contentType":"image/png","size":106022,"description":"Flyer for Network Engineering Intern at NetSolutions (dummy data)","uploadedBy":"a10000000000000000000002","uploadedAt":{"$date":"2026-10-01T11:00:00Z"}},
-  {"_id":"1524df7b-d6a5-501c-a903-f2333b765d40","noticeId":"1524df7b-d6a5-501c-a903-f2333b765d40","fileName":"flyer-10.png","contentType":"image/png","size":100812,"description":"Flyer for Cybersecurity Intern at SecureNet (dummy data)","uploadedBy":"a10000000000000000000003","uploadedAt":{"$date":"2026-09-30T11:00:00Z"}},
-  {"_id":"7cda7991-3887-5b84-9a8f-175919bf96cd","noticeId":"7cda7991-3887-5b84-9a8f-175919bf96cd","fileName":"flyer-11.png","contentType":"image/png","size":95452,"description":"Flyer for UI/UX Design Intern at PixelStudio (dummy data)","uploadedBy":"a10000000000000000000001","uploadedAt":{"$date":"2026-09-29T11:00:00Z"}},
+ 
 
 ]
