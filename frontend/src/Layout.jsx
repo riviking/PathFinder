@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
+import useReveal from './useReveal'
 import { useAuth } from './AuthContext'
 import { api } from './api'
 import './pages.css'
@@ -10,6 +11,14 @@ export default function Layout({ title, subtitle, back, children }) {
     const navigate = useNavigate()
     const isStudent = user?.role === 'STUDENT'
     const [unread, setUnread] = useState(0)
+    useReveal()
+    const [scrolled, setScrolled] = useState(false)
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 24)
+        onScroll()
+        window.addEventListener('scroll', onScroll, { passive: true })
+        return () => window.removeEventListener('scroll', onScroll)
+    }, [])
     useEffect(() => {
         if (!user) return
         api('/api/chat/conversations').then(items => setUnread(items.reduce((total, c) => {
@@ -25,9 +34,19 @@ export default function Layout({ title, subtitle, back, children }) {
 
     return (
         <>
-            <header className="app-header">
+            <div className="top-ribbon">
                 <div className="inner">
-                    <div className="brand">PathFinder CGU Internship Platform</div>
+                    <span>University of Kelaniya, Sri Lanka</span>
+                    <a href="https://www.kln.ac.lk/" target="_blank" rel="noreferrer">www.kln.ac.lk</a>
+                </div>
+            </div>
+            <header className={`app-header${scrolled ? ' scrolled' : ''}`}>
+                <div className="inner">
+                    <Link className="brand-lockup" to="/">
+                        <span className="brand-title">PathFinder
+                            <small>Career Guidance Unit, University of Kelaniya</small>
+                        </span>
+                    </Link>
                     <nav>
                         <NavLink to="/" end>
                             Internship opportunities
@@ -59,6 +78,17 @@ export default function Layout({ title, subtitle, back, children }) {
                 </div>
                 {children}
             </main>
+            <footer className="site-footer">
+                <div className="inner">
+                    <div>
+                        <strong>PathFinder CGU Internship Platform</strong>
+                        <div>Career Guidance Unit, University of Kelaniya</div>
+                    </div>
+                    <div>
+                        <a href="https://www.kln.ac.lk/" target="_blank" rel="noreferrer">University website</a>
+                    </div>
+                </div>
+            </footer>
         </>
     )
 }

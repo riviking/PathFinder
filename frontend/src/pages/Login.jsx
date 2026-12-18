@@ -1,3 +1,4 @@
+import AuthArt from '../AuthArt'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
@@ -27,10 +28,8 @@ export default function Login({ admin = false }) {
 
     return (
         <div className="auth-page">
-            <div className="brand">
-                PathFinder CGU Internship Platform
-                {admin && <small>Administrator access</small>}
-            </div>
+            <AuthArt admin={admin} />
+            <div className="auth-main">
             <form className="auth-card" onSubmit={submit}>
                 <div>
                     <h1>Login</h1>
@@ -61,6 +60,7 @@ export default function Login({ admin = false }) {
                     ? <p className="hint">Access is restricted to authorized CGU staff and administrators.</p>
                     : <p className="link-row">Don't have an account? <Link to="/register">Student Registration</Link></p>}
             </form>
+            </div>
         </div>
     )
 }
