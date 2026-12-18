@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import { api } from '../api'
 import Layout from '../Layout'
@@ -34,19 +34,24 @@ function MessageContent({ content }) {
 export default function Chat() {
     const { user } = useAuth()
     const [searchParams] = useSearchParams()
+    const location = useLocation()
     const requestedConversationId = searchParams.get('conversation')
-    const [conversations, setConversations] = useState([]); const [selected, setSelected] = useState(null)
+    const initialConversation = requestedConversationId && location.state?.conversation?.id === requestedConversationId
+        ? location.state.conversation
+        : null
+    const [conversations, setConversations] = useState(initialConversation ? [initialConversation] : []); const [selected, setSelected] = useState(initialConversation)
     const [messages, setMessages] = useState([]); const [content, setContent] = useState(''); const [people, setPeople] = useState([])
     const [showNew, setShowNew] = useState(false); const [search, setSearch] = useState(''); const [connection, setConnection] = useState('Connecting')
     const [sending, setSending] = useState(false); const [error, setError] = useState(''); const bottomRef = useRef(null)
 
     useEffect(() => {
         let active = true
-        Promise.all([api('/api/chat/conversations'), api('/api/directory/users')])
-            .then(([items, directory]) => {
+        api('/api/chat/conversations')
+            .then((items) => {
                 if (!active) return
-                setConversations(items)
-                setPeople(directory)
+                setConversations(initialConversation && !items.some(item => item.id === initialConversation.id)
+                    ? [initialConversation, ...items]
+                    : items)
                 if (requestedConversationId) {
                     const target = items.find(item => item.id === requestedConversationId)
                     if (target) setSelected(target)
@@ -54,7 +59,14 @@ export default function Chat() {
             })
             .catch(() => { if (active) setError('Unable to load your conversations.') })
         return () => { active = false }
-    }, [requestedConversationId])
+    }, [requestedConversationId, initialConversation])
+    useEffect(() => {
+        let active = true
+        api('/api/directory/users')
+            .then((directory) => { if (active) setPeople(directory) })
+            .catch(() => { if (active) setError('Unable to load users.') })
+        return () => { active = false }
+    }, [])
     const peopleById = useMemo(() => Object.fromEntries(people.map(p => [p.id, p])), [people])
     const otherId = c => c.participantIds.find(id => id !== user.id)
     const personLabel = c => peopleById[otherId(c)] || { name: 'User', role: '', email: otherId(c) }

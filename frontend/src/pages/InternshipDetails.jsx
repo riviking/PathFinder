@@ -117,7 +117,9 @@ export default function InternshipDetails() {
         setMessageStatus('')
         try {
             const conversation = await messageAdminAboutInternship(notice)
-            navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`)
+            navigate(`/chat?conversation=${encodeURIComponent(conversation.id)}`, {
+                state: { conversation },
+            })
         } catch (err) {
             setMessageStatus(err.message)
         } finally {
